@@ -123,6 +123,7 @@ try {
   await browser.eval('openOracleSetup(); document.querySelector(".oracle-spread-opt[data-spread=star]").click(); document.querySelector("#oracle-modal .v8-primary").click()'); await sleep(250);
   assert.equal(await browser.eval('document.getElementById("oracle-modal").classList.contains("active")'), true, 'spread change must be blocked while cards are on the table');
   assert.equal(await browser.eval('oracleState.spreadId'), 'compass');
+  await browser.waitFor('document.body.classList.contains("native-cursor") && parseFloat(getComputedStyle(document.getElementById("hand-cursor")).opacity)<0.05', 3000, 'native cursor + aura hidden under Oracle modal');
   let modalCursor = await browser.eval(`({native:document.body.classList.contains('native-cursor'),body:getComputedStyle(document.body).cursor,ring:getComputedStyle(document.getElementById('hand-cursor')).opacity,dialog:getComputedStyle(document.querySelector('#oracle-modal .v7-dialog')).cursor,textarea:getComputedStyle(document.getElementById('oracle-question-input')).cursor,button:getComputedStyle(document.querySelector('#oracle-modal .v8-primary')).cursor})`);
   assert.equal(modalCursor.native, true); assert.equal(modalCursor.body, 'default'); assert.ok(parseFloat(modalCursor.ring) < 0.05); assert.equal(modalCursor.dialog, 'default'); assert.equal(modalCursor.textarea, 'text'); assert.equal(modalCursor.button, 'pointer');
   await browser.screenshot('v8-02b-spread-guard.png');
