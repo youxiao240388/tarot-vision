@@ -1,2 +1,8 @@
 *.html -text
+*.json -text
+*.txt -text
+*.mp3 binary
+*.png binary
 *.md text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf

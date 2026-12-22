@@ -1,100 +1,85 @@
-# 🃏 塔罗·灵境 | Tarot Vision V7.1 · AURELIA
+# 🧪 塔罗·灵境 V8.0-demo · ORACLE LAB
 
-一个可以双击直接打开的沉浸式塔罗牌 Web 应用：**单 HTML、内嵌 Three.js、核心离线可用、无安装、无构建负担、无服务器**。鼠标是完整玩法，摄像头手势是可选增强。
+> **实验预发布，可能整体舍弃。** 当前分支 `experiment/v8-oracle-demo`，标签 `v8.0-demo.1`（GitHub prerelease）。**稳定版仍是 `main` 的 V7.1 AURELIA**；不要把这里的四组设计默认视为已验收功能。
 
-> `main` 根目录的 [index.html](index.html) 是当前稳定版 **V7.1 AURELIA**。仓库原有 v5.0–v5.2 提交/标签与本轮 V5.1 → V6.0 → V7.0 → V7.1 快照全部保留，见 [版本归档](#-版本归档)。
+V7.1 的稳定能力（返回主页、牌局恢复、四境/四装帧、曲库、手势与离线兜底）在这个单 HTML demo 中全部保留。在此之上，ORACLE LAB 试验四件事：**牌阵与提问、深度解读、引导式解读、可选离线牌面包**。
 
-## ✨ V7.1 更新（优化小版本）
-
-- **返回主页 & 牌局恢复**：游戏内「⌂ 主页」或按 `H` 回到开始界面，隐藏牌局、**停止摄像头/手势推理、暂停背景音乐**，但保留牌阵、牌面与日志；点「继续灵视」原样继续。
-- **结束本次牌局**：回到主页后可显式结束，清空本次牌阵/日志，下次以全新状态开始。
-- **曲库更完整**：读取 MP3 内嵌 ID3 元数据（歌名、歌手、专辑、封面），显示在“我的音乐”和曲目列表；支持拖拽文件添加、↑/↓ 手动排序、记住上次曲目/进度/循环与随机、刷新后恢复。
-- **鉴赏筛选**：全部 78 / 大阿卡纳 22 / 权杖 14 / 圣杯 14 / 宝剑 14 / 星币 14 一键筛选。
-- **手势引导**：摄像头预览叠加实时手部骨架与指尖标记，颜色反馈悬浮/捏合/握拳状态。
-- **体验偏好**：可选省电性能模式（降低 DPR 与粒子数、停部分背景动画）和减少动态效果，立即生效并记忆。
-- **工程化发布**：源码与发行物分离、确定性单文件构建、静态/完整性测试、零依赖无头 Chrome 端到端回归、GitHub Actions CI 与 tag 自动 Release。
-
-## ✨ 稳定版完整能力
-
-- **四款实体牌装帧** — 同一套 78 张 RWS 名画可切换星夜鎏金 / 羊皮古籍 / 月银水晶 / 绯红秘仪；三维牌在运行时逐张合成圆角牌基、嵌条、星钉、纸纹/丝绒光与色调，有牌身厚度和金属侧边。
-- **四境联动场景** — 星夜神殿、月光森林、琥珀黄昏、深海圣所；换景联动深空、星云、星尘、标题、面板、解读浮台、光标与重绘牌背。
-- **本地音乐曲库** — 多选或拖拽添加本地音频，播放/暂停、上下首、进度、列表/单曲循环、随机、移除、清空；IndexedDB 保存于本机浏览器，不上传。
-- **精确握拳净化** — 聚焦三牌时四指全部折回收拢并连续保持约半秒才燃尽，松开立即取消；底部显示「还没握紧」与进度百分比。
-- **鼠标优先** — 移动悬浮、单击翻牌、双击落定、右侧展开三牌、重新洗牌/净化均可纯鼠标完成；不自动请求摄像头。
-- **可选手势** — 点击才按需加载 MediaPipe Hands，权限/网络失败自动回落鼠标；悬浮、捏合、握拳、挥手。
-- **塔罗声景与 78 张解读** — Web Audio 算法混响、里拉/星铃/颂钵等纯合成；校订 78 张中文关键词；名画不可达时本地星象牌兜底。
-
-## 🚀 使用方式
-
-1. 下载 [index.html](index.html)，或从 [Releases](https://github.com/youxiao240388/tarot-vision/releases) 获取对应版本单文件。
-2. 用现代 Edge / Chrome 直接打开，无需服务器。
-3. 点击「开启灵视」用鼠标抽牌；想体验手势再点左栏「开启手势追踪（可选）」并允许摄像头。
-
-| 输入 | 操作 |
+| 牌阵与提问 | 深度解读 |
 | --- | --- |
-| 鼠标 / 触控板 | 移动悬浮 → 单击翻开 → 再双击落定 → 点「命运牌阵」展开三牌 |
-| 鼠标净化 | 左栏「重新洗牌」或聚焦页「燃尽旧牌 · 重新抽取」 |
-| 返回 / 结束 | 左栏「⌂ 主页」或 `H`；在主页可「继续灵视」或「结束本次牌局」 |
-| 手势 | 悬浮移牌 → 捏合翻牌 → 握拳落定 → 左右挥手聚焦/返回 |
-| 手势净化 | 聚焦视图四指完全收拢到掌心并保持约 0.5 秒；底部显示进度，松开取消 |
-| 外观 | 「✦ 灵境外观」切换场景、牌面、省电/减少动态 |
-| 曲库 | 「♫ 我的曲库 / 本地曲库」添加或拖入本地音频；Esc 关闭弹窗/聚焦/鉴赏 |
-| 鉴赏 | 开始页「全牌鉴赏」，可按大阿卡纳与四门筛选 |
+| ![牌阵与提问](demo/screenshots/01-spread-question.png) | ![深度解读](demo/screenshots/02-deep-reading.png) |
+| **引导式解读** | **可选离线牌面包 → 断网仍见名画** |
+| ![引导式解读](demo/screenshots/03-guided-step.png) | ![离线鉴赏](demo/screenshots/05-offline-gallery.png) |
 
-## 🛠️ 工程结构与本地开发
+## 🚀 怎么体验
+
+- 最快：从 [v8.0-demo.1 prerelease](https://github.com/youxiao240388/tarot-vision/releases/tag/v8.0-demo.1) 下载 `tarot-vision-v8.0-demo.1.html`（单文件约 950 KB）直接打开；离线牌面包 `tarot-vision-offline-pack-v8.0-demo.1.json`（约 4.86 MB）也附在同一 Release。
+- 主页左上「☾ 牌阵与提问」写问题、选牌阵与侧重 →「开启灵视」抽满相应张数 → 左栏 **✦ 深度解读** / **☾ 引导式解读**。
+- 离线牌面：主页「⤓ 离线牌面包」打开面板 → 下载 Release 的 JSON →「选择离线牌面包安装」→ 刷新后断网仍显示 78 张 RWS 名画。只存本机浏览器 IndexedDB，不上传。
+- 想更换牌阵：先「⌂ 主页」/`H` →「结束本次牌局」，再重新设置。已有牌落定时只允许修改提问与侧重点。
+
+## 1) 牌阵与提问
+
+- 五套牌阵：**今日指引**（1 张）、**时间之流**（过去/现在/未来，3 张）、**破局罗盘**（现状/阻碍/下一步，3 张）、**关系之镜**（我/对方/关系课题/下一步，4 张）、**星芒五牌**（核心/资源/阻力/建议/趋向，5 张）。
+- 提问可选、最多 160 字；侧重：综合 / 关系 / 事业 / 财务 / 自我成长。
+- 右栏牌位、日志标签、三牌聚焦和解读位置都随牌阵动态变化；固定牌阵抽满即停，不再无限补牌。
+- 牌阵、提问与侧重存 localStorage；问题/笔记仅本机。
+
+## 2) 深度解读（本地算法，不调用外部 AI）
+
+以「位置 × 正逆位牌义 × 大/小阿卡纳 × 四元素 × 数字/宫廷阶段 × 侧重点 × 提问 × 跨牌分布」生成：
+
+1. 提问与侧重回显；
+2. **整体脉络**：把每张牌的原型关键词串成位置线索，分析大小阿卡纳比例、主导元素/多元素张力、逆位比例与含义；
+3. 可量化信号（大阿卡纳、逆位、各花色数量）；
+4. **逐张四层诠释**：牌义与正逆位、能量/阶段说明、侧重语境、留给你的反思问题；
+5. **从牌面走回生活**：3 条 24 小时内可尝试的小行动 + 非专业建议声明。
+
+特点是稳定、可解释、完全离线的反思脚手架，**不是专业咨询或确定预测**；文本由规则模板组合，反复抽到同一牌/同一花色时会有措辞复用，深度不等同于真人解读或大模型长文。
+
+## 3) 引导式解读
+
+- 逐张牌先呈现位置问题与你的提问，让你写下自己的答案；点「下一张」后才显示该牌关键词与阶段线索。
+- 全部完成后把每段手写观察、跨牌综合与行动建议整合为「你的牌阵回声」。
+- 支持上一张、保存退出、重走本轮；进度与笔记按「牌阵 + 牌序/正逆 + 侧重 + 提问」签名存 localStorage，关闭再开可恢复（换牌局/刷新丢失牌面时签名改变，旧笔记不误套用到新牌）。
+
+## 4) 可选离线牌面包
+
+- **实现**：`demo/tarot-vision-offline-pack-v8.0-demo.1.json`，含 78 张 RWS 牌面 WebP 的 base64、每张字节数与 SHA-256、来源与公有领域声明；约 4.86MB。
+- **导入**：主页「离线牌面包」→ 选择 JSON → 解码为 Blob 保存 IndexedDB `TarotVisionOfflinePackV8` → 为每张牌创建本机 `blob:` URL；刷新后恢复；鉴赏/抽牌/当前三维牌面优先使用本地画作。
+- **移除**：清理 IndexedDB 记录并 revoke 对象 URL，回到联网按需加载 + 星象牌兜底。
+- **边界**：只缓存 78 张牌面；MediaPipe 手势模型与脚本仍按需联网，核心鼠标玩法与合成声景本来离线可用。牌面来源 sacred-texts.com 的 RWS 1909（Pamela Colman Smith，公有领域），经 images.weserv.nl 缩放 WebP。若需重建：`python scripts/build_offline_pack.py`。
+- **安全**：导入时校验格式/78 个 ID/文件大小（<30MB），不执行 JSON 内容；不写回仓库，不上传。仍建议只导入本仓库 Release 的包。
+
+## 🧪 评估问题（决定保留/改造/舍弃）
+
+| 方向 | 值得保留的信号 | 当前风险 / 待定 |
+| --- | --- | --- |
+| 深度解读 | 是否比原来的几个关键词更能帮你理清处境？是否愿意复制/重读？ | 模板化措辞复用；没有真正个性化问题理解；未测长文可读性与重复抽牌疲劳 |
+| 牌阵与提问 | 哪个牌阵最常用？写问题是否真的改变你的抽牌/反思？ | 每次换阵要结束牌局；5 张在窄屏右栏较挤；无历史/多局记录 |
+| 引导式解读 | 先写自己的答案是否有价值？是否觉得步骤太长？ | 笔记只按当前牌局签名保留，未做跨局日记/搜索/导出；无分享 |
+| 离线牌面包 | 断网/弱网是否确实更稳定？是否接受额外下载 4.86MB？ | 仅覆盖牌面；手势资源仍在线；未含版本迁移 UI；移动端 IndexedDB 配额未实测 |
+
+建议优先拿它和 V7.1 对比：**你实际会点开哪一个、会连续用几天、是否愿意把问题写下来**。若只有“看起来更丰富”但没有使用意愿，就舍弃对应项，保留 V7.1 稳定版即可。
+
+## 🛠️ 实验分支工程
+
+同一套单文件工程：`src/template.html + src/app.js + src/vendor/three.min.js → index.html`；`build-manifest.json` 记录版本/哈希；`npm run build:check`、`npm test`、`npm run test:e2e` 是门禁；CI 在 `experiment/**` 分支运行，推 `v8.0-demo.1` tag 触发自动 prerelease。Demo 的测试为 `tests/demo.test.mjs`（4 项静态/资产完整性）与 `tests/e2e-demo.mjs`（11 个断网无头 Chrome 场景），不修改稳定版测试与快照。
 
 ```text
-tarot-vision/
-├── index.html                         # 构建产物：最新可双击单文件（已跟踪）
-├── build-manifest.json                # 版本、字节数、SHA-256、输入哈希
-├── package.json / package-lock.json   # 脚本与可复现安装；运行时/构建均零第三方 npm 依赖
-├── src/
-│   ├── template.html                  # 可直接编辑的 HTML/CSS 骨架与内联占位符
-│   ├── app.js                         # 应用逻辑（音频/牌库/交互/主题/曲库）
-│   └── vendor/three.min.js            # 内嵌 Three.js r160（MIT）
-├── scripts/
-│   ├── build.mjs                      # Node>=20 确定性单文件构建：npm run build / build:check
-│   └── release-check.mjs              # Tag、版本、manifest、归档资产一致性门禁
-├── tests/
-│   ├── static.test.mjs                # node:test 静态、构建复现、旧快照字节完整性
-│   ├── e2e.mjs                        # 零 npm 依赖的无头 Chrome CDP 回归（网络全断）
-│   └── fixtures/tagged.mp3            # 自制带 ID3/封面测试音频
-├── .github/workflows/
-│   ├── ci.yml                         # push/PR：构建检查、测试、离线浏览器回归、截图 artifact
-│   └── release.yml                    # 推 v* tag：门禁 → 测试 → gh release create
-├── versions/                          # 不可变版本快照、SHA256SUMS、归档说明
-├── CHANGELOG.md / README.md / LICENSE
+src/  scripts/  tests/  .github/workflows/
+demo/
+├── tarot-vision-v8.0-demo.1.html           # 实验单文件（同根 index.html）
+├── tarot-vision-offline-pack-v8.0-demo.1.json
+├── SHA256SUMS.txt
+├── screenshots/
+└── README.md
+versions/  # V5.1 → V7.1 稳定历史快照，全部保持原字节
 ```
 
-常用命令（Node 20+，无需 `npm install` 运行时包）：
+## 📜 版本定位
 
-```bash
-npm run build              # src → index.html + build-manifest.json
-npm run build:check        # 校验已提交 index 与源码一致（CI 门禁）
-npm test                   # 静态与旧快照完整性
-npm run test:e2e           # 本机 Chrome/Edge 无头端到端（可设 CHROME_PATH；E2E_SCREENSHOTS=1 留存截图）
-npm run verify             # build:check + npm test
-node scripts/release-check.mjs --tag v7.1
-```
+- **V7.1**（`main` / tag `v7.1`）：稳定优化小版本，可继续正常使用。
+- **V8.0-demo.1**（本分支 / prerelease）：四大实验功能，仅供评估；**不是 V8 正式版，也不自动成为 latest**。
+- 按「新增核心功能是大版本、优化是小版本」规则：如果评估通过，再收敛设计与交互、补上内容/历史/响应式后另发 V8.0 正式版；若舍弃，直接删实验分支/保留预发布记录，稳定线不受影响。
 
-E2E 使用 Node 22 内置 `WebSocket` 直接讲 Chrome DevTools Protocol，不需要 Playwright/Puppeteer；浏览器内阻断外网以验证核心离线路径。GitHub Actions 的 `Release` 工作流对每个 `v*` tag 自动验证并创建 Release；带连字符的 tag（如预发布 demo）会自动标记为 prerelease。
-
-### 发版规则
-
-- **大版本 `X.0`**：新增核心功能/内容体系；**小版本 `X.Y`**：优化、修复或体验增强。
-- 每交付一个版本：更新 `package.json` 版本/标题 → `npm run build` → 归档 `versions/<tag>-<codename>.html` → 更新 `SHA256SUMS.txt`、`CHANGELOG.md`、本 README → 通过 `npm run release:check` → 提交并推 `main` 与 annotated tag → Actions 自动创建 Release，最后回读校验远端。
-
-## 📁 版本归档
-
-| 版本 | 仓库文件 | 字节数 | SHA-256 | Tag / Release |
-| --- | --- | ---: | --- | --- |
-| V5.1 Clean & Divine（交付起点原始快照） | [v5.1-clean-divine.html](versions/v5.1-clean-divine.html) | 60,075 | `AF5D85DB…DDEB565353` | `v5.1-clean-divine` |
-| V6.0 AURUM | [v6.0-aurum.html](versions/v6.0-aurum.html) | 790,448 | `0F0C383B…C74550E3E290` | `v6.0-aurum` |
-| V7.0 AURELIA | [v7.0-aurelia.html](versions/v7.0-aurelia.html) | 869,821 | `039A45F4…F4FEA6EB0A43` | `v7.0-aurelia` |
-| **V7.1 AURELIA（当前稳定版）** | [v7.1-aurelia.html](versions/v7.1-aurelia.html) · [index.html](index.html) | 见 `build-manifest.json` | 见 `versions/SHA256SUMS.txt` | `v7.1` |
-
-**关于历史线：** 仓库原有 v5.0–v5.2 提交/标签保持不动（`v5.2` 仍指向旧版 `index.html` 的提交 `0df97a7`）。`v5.1-clean-divine` 是本轮 AI 改造前收到的原始 `tl3-12.html` 字节级快照，与原有 tag `v5.1` 并非同一份文件；V6/V7 从该起点继续演进。完整 64 位校验见 [versions/SHA256SUMS.txt](versions/SHA256SUMS.txt)。
-
-## 📄 许可证
-
-MIT License，见 [LICENSE](LICENSE)。内嵌 Three.js 同为 MIT；RWS 塔罗画作使用公有领域图像；测试用 MP3 为脚本自合成、无第三方录音。
+完整变更见 [CHANGELOG.md](CHANGELOG.md)；许可证 MIT，见 [LICENSE](LICENSE)。

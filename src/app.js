@@ -3075,6 +3075,7 @@ requestAnimationFrame(animate);
    ===================================================================== */
 function escHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function oracleActiveSpread() { return ORACLE_SPREADS[oracleState.spreadId] || ORACLE_SPREADS.thread; }
+function dismissToast() { const el = $('toast'); if (el) el.classList.remove('show'); clearTimeout(toastTimer); }
 function renderOracleContext() {
     const spread = oracleActiveSpread();
     const focus = ORACLE_FOCUS[oracleState.focus] || ORACLE_FOCUS.general;
@@ -3109,6 +3110,7 @@ function updateOracleDraftHint() {
     else hint.textContent = '';
 }
 window.openOracleSetup = () => {
+    dismissToast();
     oracleDraft = { ...oracleState };
     $('oracle-question-input').value = oracleDraft.question;
     $('oracle-focus-select').value = oracleDraft.focus;
@@ -3174,7 +3176,8 @@ function oracleCardDetail(card, index, spread, focus) {
         interpretation = `在「${pos.label}」的位置，${card.name}${card.isReversed ? '逆位' : '正位'}把${lens.element}元素带到这个议题中。${card.isReversed ? `逆位提示「${words.join('、')}」更可能以受阻、内耗或过度防御的方式出现。先别急着纠正，先看看它在保护什么。` : `正位强调「${words.join('、')}」，这是一种可以练习、可以主动运用的力量，而不只是一个等待发生的吉兆。`}`;
     }
     const phase = card.arcana === 'major' ? lens.stage : `${ORACLE_RANK_PHASE[card.rank] || ''} ${lens.stage}`;
-    const focusText = ORACLE_FOCUS_SENTENCE[focus.id](primary, card.isReversed);
+    const focusId = Object.keys(ORACLE_FOCUS).find(key => ORACLE_FOCUS[key] === focus) || 'general';
+    const focusText = ORACLE_FOCUS_SENTENCE[focusId](primary, card.isReversed);
     return {
         ...card, pos, words, primary, lens, phase, focusText, interpretation,
         reflection: `${pos.prompt} ${focus.question}`
@@ -3257,6 +3260,7 @@ function renderDeepReading() {
 }
 window.openDeepReading = () => {
     if (!drawnCards.length) { showToast('先落定至少一张牌，再打开深度解读。', 2600); return; }
+    dismissToast();
     window.closeGuidedReading(); window.closeOracleSetup(); window.closeOfflinePack();
     renderDeepReading();
     $('deep-modal').classList.add('active'); $('deep-modal').setAttribute('aria-hidden', 'false');
@@ -3315,6 +3319,7 @@ function renderGuidedStep() {
 }
 window.openGuidedReading = () => {
     if (!drawnCards.length) { showToast('先落定至少一张牌，再开始引导式解读。', 2600); return; }
+    dismissToast();
     window.closeDeepReading(); window.closeOracleSetup(); window.closeOfflinePack();
     const sig = oracleReadingSignature();
     try {
@@ -3419,7 +3424,7 @@ const OfflinePack = {
     }
 };
 window.OfflinePack = OfflinePack;
-window.openOfflinePack = async () => { window.closeOracleSetup(); await OfflinePack.ensureReady(); OfflinePack.updateUi(); $('offline-modal').classList.add('active'); $('offline-modal').setAttribute('aria-hidden', 'false'); };
+window.openOfflinePack = async () => { window.closeOracleSetup(); dismissToast(); await OfflinePack.ensureReady(); OfflinePack.updateUi(); $('offline-modal').classList.add('active'); $('offline-modal').setAttribute('aria-hidden', 'false'); };
 window.closeOfflinePack = () => { const modal = $('offline-modal'); if (modal) { modal.classList.remove('active'); modal.setAttribute('aria-hidden', 'true'); } };
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

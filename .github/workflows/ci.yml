@@ -28,11 +28,9 @@ jobs:
         run: npm run build:check
       - name: Static and archive-integrity tests
         run: npm test
-      - uses: browser-actions/setup-chrome@v1
-        id: chrome
       - name: Browser regression (offline, headless)
         env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CHROME_PATH: /usr/bin/google-chrome
           E2E_SCREENSHOTS: '1'
         run: npm run test:e2e
       - name: Upload E2E screenshots
@@ -40,6 +38,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: v7.1-e2e-screenshots
-          path: .e2e-artifacts/*.png
+          path: |
+            .e2e-artifacts/*.png
+            .e2e-artifacts/chrome.log
           if-no-files-found: ignore
           retention-days: 14

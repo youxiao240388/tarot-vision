@@ -37,7 +37,7 @@ class Browser {
     const port = await new Promise((resolve, reject) => { const s = net.createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
     const logPath = path.join(artifacts, 'chrome.log'); const logHandle = await open(logPath, 'w');
     const profile = path.join(artifacts, 'profile');
-    const args = ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--disable-dev-shm-usage', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--force-color-profile=srgb', '--window-size=1440,900', 'about:blank'];
+    const args = ['--headless=new', `--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--no-sandbox', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--disable-dev-shm-usage', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--force-color-profile=srgb', '--window-size=1440,900', 'about:blank'];
     const proc = spawn(chromePath(), args, { stdio: ['ignore', logHandle.fd, logHandle.fd], windowsHide: true });
     let targets = null;
     for (let i = 0; i < 160; i++) {
@@ -119,12 +119,14 @@ try {
     await sleep(600);
   }
   await sleep(1800);
+  await browser.screenshot('v8-02-spread-drawn.png');
   await browser.eval('openOracleSetup(); document.querySelector(".oracle-spread-opt[data-spread=star]").click(); document.querySelector("#oracle-modal .v8-primary").click()'); await sleep(250);
   assert.equal(await browser.eval('document.getElementById("oracle-modal").classList.contains("active")'), true, 'spread change must be blocked while cards are on the table');
   assert.equal(await browser.eval('oracleState.spreadId'), 'compass');
+  await browser.screenshot('v8-02b-spread-guard.png');
   await browser.eval('closeOracleSetup()');
   let drawn = await browser.eval(`({logs:document.querySelectorAll('.log-item').length,imgs:document.querySelectorAll('.drawn-card-slot img').length,names:drawnCards.map(c=>c.name),deepDisabled:document.getElementById('deep-reading-btn').disabled,context:document.getElementById('oracle-context').innerText,readingVisible:document.getElementById('card-display').classList.contains('visible'),starModal:document.getElementById('oracle-modal').classList.contains('active')})`);
-  assert.equal(drawn.logs, 3); assert.equal(drawn.imgs, 3); assert.equal(drawn.names.length, 3); assert.equal(drawn.deepDisabled, false); assert.match(drawn.context, /破局罗盘 3\/3/); assert.equal(drawn.readingVisible, false); assert.equal(drawn.starModal, false); await browser.screenshot('v8-02-spread-drawn.png'); ok('固定牌阵：候选牌阵变更被拦截；完整抽满 3 张后停止发牌并启用解读入口');
+  assert.equal(drawn.logs, 3); assert.equal(drawn.imgs, 3); assert.equal(drawn.names.length, 3); assert.equal(drawn.deepDisabled, false); assert.match(drawn.context, /破局罗盘 3\/3/); assert.equal(drawn.readingVisible, false); assert.equal(drawn.starModal, false); ok('固定牌阵：候选牌阵变更被拦截；完整抽满 3 张后停止发牌并启用解读入口');
 
   // 2) Deep reading
   await browser.eval('document.getElementById("deep-reading-btn").click()'); await browser.waitFor('document.getElementById("deep-modal").classList.contains("active")'); await sleep(350);
