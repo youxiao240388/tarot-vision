@@ -135,29 +135,29 @@ try {
   await browser.eval('document.querySelector("#deep-modal .v7-dialog-body").scrollTop=650'); await sleep(250); await browser.screenshot('v8-04-deep-cards.png'); await browser.eval('document.querySelector("#deep-modal .v7-dialog-body").scrollTop=0'); ok('深度解读：3 张逐牌结构（牌义/元素阶段/关系侧重/反思句）+ 跨牌综合 + 信号 + 3 条行动建议，包含用户提问');
 
   // 3) Guided reading
-  await browser.eval('document.querySelector("#deep-modal .v8-primary").click()'); await browser.waitFor('document.getElementById("guided-modal").classList.contains("active") && document.getElementById("guided-note")'); await sleep(350);
+  await browser.eval('document.querySelector("#deep-modal .v8-primary").click()'); await browser.waitFor('document.getElementById("guided-modal").classList.contains("active") && document.getElementById("guided-note") && document.getElementById("guided-progress").textContent.includes("第 1 / 3 张")'); await sleep(350);
   assert.equal(await browser.eval('document.getElementById("deep-modal").classList.contains("active")'), false);
-  assert.match(await browser.eval('document.getElementById("guided-progress").innerText'), /第 1 \/ 3 张/);
+  assert.match(await browser.eval('document.getElementById("guided-progress").textContent'), /第 1 \/ 3 张/);
   assert.equal(await browser.eval('document.querySelectorAll(".guided-dot").length'), 3);
   const notes = ['我发现自己总在猜对方会不会不高兴，却很少直接说需要什么。', '我期待的是被听见，而不是赢下一次争执。', '下一步也许是在情绪上来前，先说清我在意的是什么。'];
   for (let i = 0; i < 3; i++) {
-    assert.match(await browser.eval('document.getElementById("guided-progress").innerText'), new RegExp(`第 ${i + 1} / 3 张`));
+    assert.match(await browser.eval('document.getElementById("guided-progress").textContent'), new RegExp(`第 ${i + 1} / 3 张`));
     await browser.eval(`document.getElementById('guided-note').value=${JSON.stringify(notes[i])}`);
     if (i === 0) await browser.screenshot('v8-05-guided-step.png');
     await browser.eval('document.querySelector("#guided-body .v8-primary").click()'); await sleep(220);
   }
-  let summary = await browser.eval(`({progress:document.getElementById('guided-progress').innerText,results:document.querySelectorAll('#guided-body .guided-result').length,text:document.getElementById('guided-body').innerText,bad:/undefined|NaN|\\[object Object\\]/.test(document.getElementById('guided-body').innerText)})`);
+  let summary = await browser.eval(`({progress:document.getElementById('guided-progress').textContent,results:document.querySelectorAll('#guided-body .guided-result').length,text:document.getElementById('guided-body').textContent,bad:/undefined|NaN|\\[object Object\\]/.test(document.getElementById('guided-body').textContent)})`);
   assert.match(summary.progress, /已完成 3 张/); assert.equal(summary.results, 3); assert.equal(summary.bad, false); for (const n of notes) assert.ok(summary.text.includes(n), 'user note should appear in summary'); assert.match(summary.text, /把线索合在一起/); assert.match(summary.text, /带走一个小行动/); await browser.screenshot('v8-06-guided-summary.png');
   await browser.eval('closeGuidedReading(); openGuidedReading()'); await sleep(250);
-  let reopened = await browser.eval(`({progress:document.getElementById('guided-progress').innerText,results:document.querySelectorAll('#guided-body .guided-result').length,text:document.getElementById('guided-body').innerText})`);
+  let reopened = await browser.eval(`({progress:document.getElementById('guided-progress').textContent,results:document.querySelectorAll('#guided-body .guided-result').length,text:document.getElementById('guided-body').textContent})`);
   assert.match(reopened.progress, /已完成 3 张/); assert.equal(reopened.results, 3); assert.ok(reopened.text.includes(notes[1])); assert.equal(await browser.eval('JSON.parse(localStorage.getItem("tarotVision.guidedNotes.v8")).index'), 3); await browser.eval('closeGuidedReading()'); ok('引导式解读：逐张提问→手写反思→下一张→3 张回声整合，笔记与进度可关闭后恢复');
 
   // 4) Optional offline card-art pack
   const packPath = path.join(root, 'demo/tarot-vision-offline-pack-v8.0-demo.1.json');
   assert.ok(existsSync(packPath)); await browser.eval('openOfflinePack()'); await sleep(350);
-  assert.match(await browser.eval('document.getElementById("offline-status").innerText'), /尚未安装/);
+  assert.match(await browser.eval('document.getElementById("offline-status").textContent'), /尚未安装/);
   await browser.setFiles('#offline-file', [packPath]); await browser.waitFor('OfflinePack.loaded === 78', 15000, 'offline pack import'); await sleep(350);
-  let inst = await browser.eval(`({loaded:OfflinePack.loaded,urls:offlineCardUrls.size,status:document.getElementById('offline-status').innerText,installed:document.getElementById('offline-status').classList.contains('installed'),bg:document.getElementById('offline-status').innerText,remoteSamples:document.querySelectorAll('.drawn-card-slot img[src^="blob:"]').length})`);
+  let inst = await browser.eval(`({loaded:OfflinePack.loaded,urls:offlineCardUrls.size,status:document.getElementById('offline-status').textContent,installed:document.getElementById('offline-status').classList.contains('installed'),bg:document.getElementById('offline-status').textContent,remoteSamples:document.querySelectorAll('.drawn-card-slot img[src^="blob:"]').length})`);
   assert.equal(inst.loaded, 78); assert.equal(inst.urls, 78); assert.match(inst.status, /已安装离线牌面包：78 \/ 78/); assert.equal(inst.installed, true); await browser.screenshot('v8-07-offline-installed.png'); ok('离线牌面包：选择本地 JSON 安装 78 张 WebP Blob 到 IndexedDB 与内存 URL 映射，状态即时更新');
   await browser.eval('closeOfflinePack()'); await browser.reload();
   await browser.waitFor('document.readyState === "complete" && typeof OfflinePack === "object" && OfflinePack.ready && OfflinePack.loaded === 78', 12000, 'offline pack restored after reload'); await sleep(350);
@@ -177,7 +177,7 @@ try {
   await browser.screenshot('v8-09-home-restored.png'); ok('五种牌阵 1/3/3/4/5 张全部可切换并生成对应槽位；主页状态保留离线包与设置');
 
   await browser.eval('openOfflinePack()'); await sleep(300); await browser.eval('document.getElementById("offline-remove").click()'); await browser.waitFor('OfflinePack.loaded === 0', 6000, 'pack removal'); await sleep(300);
-  let removed = await browser.eval(`({loaded:OfflinePack.loaded,urls:offlineCardUrls.size,status:document.getElementById('offline-status').innerText,disabled:document.getElementById('offline-remove').disabled})`);
+  let removed = await browser.eval(`({loaded:OfflinePack.loaded,urls:offlineCardUrls.size,status:document.getElementById('offline-status').textContent,disabled:document.getElementById('offline-remove').disabled})`);
   assert.equal(removed.loaded, 0); assert.equal(removed.urls, 0); assert.match(removed.status, /尚未安装/); assert.equal(removed.disabled, true); await browser.eval('closeOfflinePack()'); ok('移除离线牌面包会清理 IndexedDB 记录/对象 URL，并恢复未安装状态');
 
   assert.deepEqual(browser.exceptions, [], 'no uncaught runtime exceptions'); ok('four experimental areas exercised end-to-end with zero uncaught runtime exceptions');
