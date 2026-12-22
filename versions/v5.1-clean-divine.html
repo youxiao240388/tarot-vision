@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>塔罗·灵境 | Tarot Vision V5.1 (Clean & Divine)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    
+    <style>
+        :root { 
+            --gold: #ffd700; 
+            --panel-bg: rgba(15, 15, 20, 0.85); 
+            --cursor-color: #00ff88;
+        }
+        
+        body { 
+            margin: 0; background: #050505; overflow: hidden; 
+            font-family: "Constantia", "Palatino", "Microsoft YaHei", serif; 
+            color: white; cursor: default; user-select: none;
+        }
+
+        /* === 1. 开始界面 === */
+        #start-screen {
+            position: fixed; inset: 0; z-index: 99999;
+            background-color: #020202;
+            background-image: radial-gradient(circle at center, #1a0b2e 0%, #000000 70%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 1.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 1.5s;
+        }
+        #start-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        /* === 🎛️ 音频控制台 === */
+        .music-panel {
+            position: absolute; top: 30px; left: 30px; z-index: 100000;
+            display: flex; flex-direction: column; gap: 12px;
+            background: var(--panel-bg); padding: 20px; border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.2); backdrop-filter: blur(15px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); width: 220px;
+            transition: 0.3s;
+        }
+        .music-panel:hover { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.15); }
+        
+        .panel-header { font-size: 11px; color: var(--gold); letter-spacing: 2px; text-transform: uppercase; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 5px; }
+        
+        .vol-group { display: flex; flex-direction: column; gap: 5px; }
+        .vol-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #aaa; }
+        .vol-slider { -webkit-appearance: none; width: 100%; height: 4px; background: #444; border-radius: 2px; outline: none; margin-top: 5px; }
+        .vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: var(--gold); border-radius: 50%; cursor: pointer; transition: 0.2s; }
+        .vol-slider::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 10px var(--gold); }
+
+        #bgm-select { background: rgba(0,0,0,0.4); color: #ccc; border: 1px solid #555; padding: 8px; font-size: 11px; border-radius: 6px; outline: none; font-family: inherit; width: 100%; cursor: pointer; transition: 0.3s; }
+        #bgm-select:hover { border-color: var(--gold); color: white; }
+        
+        .test-btn { background: transparent; border: 1px solid #555; color: #888; padding: 4px 10px; font-size: 9px; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        .test-btn:hover { border-color: var(--cursor-color); color: var(--cursor-color); background: rgba(0,255,136,0.1); }
+
+        #music-status { font-size: 9px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 5px; }
+
+        /* 频谱条 */
+        #spectrum-viz { width: 100%; height: 20px; display: flex; align-items: flex-end; gap: 2px; margin-top: 8px; opacity: 0.8; }
+        .spec-bar { flex: 1; background: var(--gold); height: 2px; transition: height 0.05s ease; border-radius: 2px 2px 0 0; }
+
+        .magic-circle {
+            width: 260px; height: 260px;
+            border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 50%;
+            position: relative; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.1);
+            animation: spin 20s linear infinite; margin-bottom: 40px;
+        }
+        .magic-circle::before { content: ''; position: absolute; inset: 15px; border: 1px dashed rgba(255, 215, 0, 0.5); border-radius: 50%; animation: spin 10s linear infinite reverse; }
+        .magic-circle::after { content: ''; position: absolute; width: 180px; height: 180px; border: 2px solid rgba(255, 215, 0, 0.2); transform: rotate(45deg); }
+        .inner-square { position: absolute; width: 180px; height: 180px; border: 2px solid rgba(255, 215, 0, 0.2); }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .title-group { text-align: center; position: relative; z-index: 2; margin-bottom: 50px; }
+        .main-title { 
+            font-size: 4rem; color: var(--gold); margin: 0; letter-spacing: 10px; font-weight: normal;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); animation: breathe 3s ease-in-out infinite;
+        }
+        .sub-title { font-size: 0.9rem; color: #888; letter-spacing: 5px; margin-top: 10px; text-transform: uppercase; }
+        @keyframes breathe { 0%, 100% { opacity: 0.8; text-shadow: 0 0 20px rgba(255,215,0,0.3); } 50% { opacity: 1; text-shadow: 0 0 40px rgba(255,215,0,0.8); } }
+
+        .start-btn {
+            background: transparent; border: 1px solid var(--gold); color: var(--gold);
+            padding: 15px 50px; font-size: 1.2rem; letter-spacing: 3px; cursor: pointer;
+            transition: 0.3s; position: relative; overflow: hidden;
+            font-family: inherit; text-transform: uppercase;
+        }
+        .start-btn:hover { background: rgba(255, 215, 0, 0.1); box-shadow: 0 0 30px rgba(255, 215, 0, 0.3); transform: scale(1.05); }
+        .tips { margin-top: 20px; font-size: 12px; color: #444; }
+
+        .deck-view-btn {
+            position: absolute; bottom: 40px; right: 40px;
+            color: #666; font-size: 12px; cursor: pointer;
+            border-bottom: 1px solid transparent; transition: 0.3s;
+            letter-spacing: 1px; display: flex; align-items: center; gap: 8px;
+        }
+        .deck-view-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+        /* === 全牌画廊 === */
+        #deck-gallery {
+            position: fixed; inset: 0; z-index: 100000;
+            background: rgba(5, 5, 8, 0.98); backdrop-filter: blur(20px);
+            display: flex; flex-direction: column;
+            opacity: 0; visibility: hidden; transition: 0.5s;
+        }
+        #deck-gallery.active { opacity: 1; visibility: visible; }
+        
+        .gallery-header {
+            padding: 30px 50px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.1); background: rgba(0,0,0,0.5);
+        }
+        .gallery-title { color: var(--gold); font-size: 1.5rem; letter-spacing: 3px; }
+        .close-gallery { 
+            background: none; border: 1px solid #444; color: #888; width: 40px; height: 40px; 
+            border-radius: 50%; cursor: pointer; font-size: 20px; transition: 0.3s;
+        }
+        .close-gallery:hover { border-color: var(--gold); color: var(--gold); transform: rotate(90deg); }
+
+        .gallery-content {
+            flex: 1; overflow-y: auto; padding: 40px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 30px; scrollbar-width: thin; scrollbar-color: #444 #111;
+        }
+        .gallery-card { display: flex; flex-direction: column; align-items: center; gap: 10px; transition: 0.3s; cursor: pointer; }
+        .gallery-card:hover { transform: translateY(-10px); }
+        .gallery-card img { width: 100%; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transition: 0.3s; }
+        .gallery-card:hover img { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.2); }
+        .g-card-name { font-size: 12px; color: #888; text-align: center; letter-spacing: 1px; font-weight: bold; }
+
+        /* === 聚焦视图 === */
+        #focus-view {
+            position: fixed; inset: 0; z-index: 200000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            pointer-events: none;
+        }
+        #focus-view.active { opacity: 1; visibility: visible; pointer-events: auto; }
+        .focus-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); z-index: -1; }
+        .focus-cards-container { display: flex; gap: 30px; perspective: 1000px; transform: scale(0.8); transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #focus-view.active .focus-cards-container { transform: scale(1); }
+        .focus-card-item {
+            position: relative; width: 300px; height: 520px;
+            border-radius: 12px; box-shadow: 0 15px 50px rgba(0,0,0,0.7);
+            transform-style: preserve-3d; animation: floatCard 6s ease-in-out infinite;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+        .focus-card-item:nth-child(2) { animation-delay: 1s; margin-top: -40px; z-index: 10; border-color: var(--gold); box-shadow: 0 0 50px rgba(255,215,0,0.3); }
+        .focus-card-item:nth-child(3) { animation-delay: 2s; }
+        .focus-card-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+        .focus-label { position: absolute; bottom: -55px; left: 0; width: 100%; text-align: center; color: var(--gold); font-size: 1.4rem; text-transform: uppercase; letter-spacing: 3px; text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+        .focus-tip { margin-top: 60px; color: #666; font-size: 12px; letter-spacing: 2px; animation: breathe 3s infinite; cursor: pointer; }
+        @keyframes floatCard { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .focus-card-item.burning { animation: holyBurn 5s forwards cubic-bezier(0.4, 0, 0.2, 1) !important; pointer-events: none; }
+        @keyframes holyBurn {
+            0% { filter: brightness(1) contrast(1); transform: scale(1) translateY(0); opacity: 1; }
+            20% { filter: brightness(3) contrast(1.5) drop-shadow(0 0 30px rgba(255, 215, 0, 0.8)); transform: scale(1.02) translateY(-10px); }
+            40% { filter: brightness(2) sepia(1) hue-rotate(-20deg) blur(1px); transform: scale(1.05) translateY(-30px) rotate(1deg); opacity: 0.9; }
+            70% { filter: brightness(1.5) grayscale(0.8) blur(5px); transform: scale(1.1) translateY(-80px) rotate(-2deg); opacity: 0.6; }
+            100% { filter: brightness(0) blur(20px); transform: scale(1.2) translateY(-150px); opacity: 0; }
+        }
+
+        /* === 背景系统 (完美回归) === */
+        #table-background { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .deep-space { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #1a0b2e 0%, #090510 40%, #000000 100%); z-index: 1; }
+        .nebula-clouds { 
+            position: absolute; inset: -50%; 
+            background-image: radial-gradient(circle at 50% 50%, rgba(76, 29, 149, 0.15), transparent 60%), radial-gradient(circle at 80% 20%, rgba(255, 215, 0, 0.05), transparent 40%);
+            filter: blur(60px); animation: nebulaFlow 60s linear infinite alternate; z-index: 2; opacity: 0.8;
+        }
+        @keyframes nebulaFlow { 0% { transform: rotate(0deg) scale(1); } 100% { transform: rotate(10deg) scale(1.1); } }
+        .stars-layer {
+            position: absolute; inset: 0; z-index: 3; opacity: 0.4;
+            background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px), radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px);
+            background-size: 550px 550px, 350px 350px;
+            animation: starTwinkle 5s infinite alternate;
+        }
+        @keyframes starTwinkle { 0% { opacity: 0.3; } 100% { opacity: 0.5; } }
+        .sacred-geometry {
+            position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%) perspective(1000px) rotateX(20deg);
+            width: 80vh; height: 80vh; z-index: 4; pointer-events: none; opacity: 0.6;
+        }
+        .geo-ring { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 15px rgba(255, 215, 0, 0.05); }
+        .outer-rune { width: 100%; height: 100%; border: 1px dashed rgba(255, 215, 0, 0.15); animation: spinGeo 120s linear infinite; }
+        .middle-orbit { width: 70%; height: 70%; border: 1px solid rgba(255, 215, 0, 0.1); border-top: 2px solid rgba(255, 215, 0, 0.4); animation: spinGeo 40s linear infinite reverse; }
+        .inner-star { width: 40%; height: 40%; border: 1px double rgba(255, 215, 0, 0.2); animation: pulseGeo 4s ease-in-out infinite; }
+        .inner-star::before { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 215, 0, 0.1); transform: rotate(45deg); }
+        .core-light { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100px; height: 100px; background: radial-gradient(circle, rgba(255,215,0,0.1) 0%, transparent 70%); animation: coreBreathe 6s ease-in-out infinite; }
+        
+        @keyframes spinGeo { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes pulseGeo { 0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; } 50% { transform: translate(-50%, -50%) scale(1.05); opacity: 0.8; } }
+        @keyframes coreBreathe { 0%, 100% { opacity: 0.3; scale: 1; } 50% { opacity: 0.8; scale: 1.5; } }
+
+        /* === UI 层级 === */
+        #ui-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20 !important; opacity: 0; transition: opacity 1s 0.5s; }
+        #ui-layer.active { opacity: 1; }
+        
+        #hand-cursor {
+            position: absolute; width: 32px; height: 32px;
+            border: 2px solid var(--cursor-color); background: rgba(0, 255, 136, 0.1);
+            border-radius: 50%; transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--cursor-color), inset 0 0 10px var(--cursor-color);
+            z-index: 9999 !important; pointer-events: none; opacity: 0; transition: 0.2s;
+        }
+        #hand-cursor::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: currentColor; transform: translate(-50%, -50%); border-radius: 50%; }
+
+        .left-panel-group { position: absolute; top: 25px; left: 25px; width: 240px; display: flex; flex-direction: column; gap: 15px; }
+        
+        #status-box, .ctrl-btn, .cam-toggle-btn, .deck-view-btn, .close-gallery, #bgm-select, .vol-slider, .test-btn { pointer-events: auto !important; cursor: pointer; }
+        
+        #status-box { pointer-events: auto; }
+        .badge { background: rgba(255, 215, 0, 0.05); border: 1px solid var(--gold); color: var(--gold); padding: 5px 15px; border-radius: 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; display: inline-block; backdrop-filter: blur(5px); }
+        .ctrl-btn { pointer-events: auto; background: rgba(0,0,0,0.3); border: 1px solid #444; color: #aaa; padding: 8px 12px; cursor: pointer; margin-top: 8px; font-size: 11px; border-radius: 4px; transition: 0.3s; width: 100%; backdrop-filter: blur(5px); }
+        .ctrl-btn:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,215,0,0.1); }
+        #instruction-box, #history-panel { background: var(--panel-bg); padding: 18px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(15px); box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .panel-title { font-size: 11px; color: var(--gold); margin-bottom: 12px; letter-spacing: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; font-weight: bold; }
+        .guide-list { list-style: none; padding: 0; margin: 0; font-size: 12px; color: #ccc; }
+        .guide-list li { margin-bottom: 10px; display: flex; align-items: flex-start; }
+        .guide-icon { width: 24px; text-align: center; margin-right: 5px; }
+
+        .right-panel-group { position: absolute; top: 25px; right: 10px; width: 160px; display: flex; flex-direction: column; gap: 15px; align-items: flex-end; }
+        #cam-container { position: relative; width: 160px; height: 120px; transition: 0.5s; transform-origin: top right; }
+        #v-preview { width: 100%; height: 100%; border-radius: 8px; border: 1px solid var(--border-glow); transform: scaleX(-1); object-fit: cover; background: #000; opacity: 0.8; transition: 0.5s; }
+        #cam-container.hidden { height: 10px; width: 40px; opacity: 0.5; margin-bottom: 10px; }
+        #cam-container.hidden #v-preview { opacity: 0; }
+        .cam-toggle-btn { pointer-events: auto; width: 100%; background: transparent; border: 1px solid #333; color: #666; font-size: 10px; cursor: pointer; padding: 4px 0; border-radius: 4px; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
+        .cam-toggle-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+        #drawn-cards-container { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+        .drawn-card-slot { width: 90px; height: 145px; border: 1px dashed rgba(255,215,0,0.15); border-radius: 6px; position: relative; overflow: hidden; transition: 0.5s; background: rgba(0,0,0,0.2); box-shadow: 0 0 10px rgba(0,0,0,0.3); backdrop-filter: blur(5px); }
+        .drawn-card-slot img { width: 100%; height: 100%; object-fit: cover; }
+        .slot-tag { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.8); font-size: 9px; text-align: center; color: var(--gold); padding: 3px 0; font-weight: bold; }
+
+        #card-display { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); text-align: center; width: 100%; opacity: 0; transition: 0.8s; pointer-events: none; }
+        #card-display.visible { opacity: 1; bottom: 15%; }
+        #c-name { font-size: 3rem; font-weight: bold; margin: 0; text-shadow: 0 0 20px rgba(255,215,0,0.6); letter-spacing: 2px; }
+        #c-orient { color: var(--gold); letter-spacing: 4px; font-size: 0.9rem; margin-top: 5px; text-transform: uppercase; }
+        #c-meaning { font-size: 1.2rem; color: #eee; margin: 15px auto; max-width: 600px; font-style: italic; text-shadow: 0 2px 5px black; }
+        
+        #log-list { max-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+        .log-item { font-size: 11px; color: #999; margin-bottom: 5px; border-left: 2px solid #555; padding-left: 8px; }
+
+        canvas { display: block; filter: contrast(1.15) brightness(1.1); }
+    </style>
+</head>
+<body>
+
+<!-- 1. 开始界面 -->
+<div id="start-screen">
+    <!-- 🎛️ 音频控制台 -->
+    <div class="music-panel">
+        <div class="panel-header">🎚️ 音频控制台 / MIXER</div>
+        
+        <div class="vol-group">
+            <div class="vol-row">
+                <span>背景音乐 (BGM)</span>
+                <span id="bgm-val">40%</span>
+            </div>
+            <input type="range" class="vol-slider" id="vol-bgm" min="0" max="1" step="0.05" value="0.4" oninput="updateVolumes()">
+        </div>
+
+        <div class="vol-group">
+            <div class="vol-row">
+                <span>交互音效 (SFX)</span>
+                <span id="sfx-val">80%</span>
+                <button class="test-btn" onclick="AudioEngine.playChime()">🔊 试听</button>
+            </div>
+            <input type="range" class="vol-slider" id="vol-sfx" min="0" max="1" step="0.05" value="0.8" oninput="updateVolumes()">
+        </div>
+        
+        <div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:8px;">
+            <select id="bgm-select" onchange="changeBGM(this)">
+                <option value="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Magic%20Forest.mp3">🌲 魔法森林 (默认)</option>
+                <option value="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Mesmerize.mp3">🌀 深度催眠 (Mesmerize)</option>
+                <option value="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Somewhere%20Sunny.mp3">🌞 宁静之地 (Somewhere Sunny)</option>
+                <option value="upload">📂 本地上传 (Local)...</option>
+            </select>
+            <div id="music-status">准备就绪...</div>
+            <!-- 频谱可视化 -->
+            <div id="spectrum-viz">
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+            </div>
+        </div>
+        <input type="file" id="bgm-upload" accept="audio/*" style="display: none" onchange="handleFileUpload(this)">
+        <audio id="main-bgm" crossorigin="anonymous" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Magic%20Forest.mp3" loop></audio>
+    </div>
+
+    <div class="magic-circle">
+        <div class="inner-square"></div>
+    </div>
+    <div class="title-group">
+        <h1 class="main-title">塔罗 · 灵境</h1>
+        <p class="sub-title">TAROT VISION V5.1</p>
+    </div>
+    
+    <button class="start-btn" onclick="enterVision()">开启灵视</button>
+    <div class="tips">请允许摄像头权限以启用手势追踪</div>
+    <div class="deck-view-btn" onclick="toggleGallery()">📜 浏览全牌阵</div>
+</div>
+
+<!-- 2. 全牌画廊 -->
+<div id="deck-gallery">
+    <div class="gallery-header">
+        <div class="gallery-title">全牌鉴赏 / THE 78 ARCANA</div>
+        <button class="close-gallery" onclick="toggleGallery()">×</button>
+    </div>
+    <div class="gallery-content" id="gallery-grid"></div>
+</div>
+
+<!-- 3. 背景系统 (完美回归) -->
+<div id="table-background">
+    <div class="deep-space"></div>
+    <div class="nebula-clouds"></div>
+    <div class="stars-layer"></div>
+    <div class="sacred-geometry">
+        <div class="geo-ring outer-rune"></div>
+        <div class="geo-ring middle-orbit"></div>
+        <div class="geo-ring inner-star"></div>
+        <div class="core-light"></div>
+    </div>
+</div>
+
+<!-- 4. 交互层 -->
+<div id="hand-cursor"></div>
+
+<div id="focus-view" onclick="closeFocusView()">
+    <div class="focus-backdrop"></div>
+    <div class="focus-cards-container" id="focus-cards-box"></div>
+    <div class="focus-tip">点击任意处关闭 / CLICK TO CLOSE</div>
+</div>
+
+<div id="ui-layer">
+    <div class="left-panel-group">
+        <div id="status-box">
+            <div id="mode-tag" class="badge">灵境初始化...</div>
+            <button class="ctrl-btn" onclick="switchInput()">切换模式 (手势/鼠标)</button>
+        </div>
+        <div id="instruction-box">
+            <div class="panel-title">操作指南 / GUIDANCE</div>
+            <ul class="guide-list">
+                <li><span class="guide-icon">🎛️</span> <div><b>调音：</b> 左上角控制 BGM 与音效</div></li>
+                <li><span class="guide-icon">🖐️</span> <div><b>悬浮：</b> 移动 (触发镭射与风铃)</div></li>
+                <li><span class="guide-icon">👌</span> <div><b>抽取：</b> 捏合/点击 (翻牌清脆音)</div></li>
+                <li><span class="guide-icon">✊</span> <div><b>归位：</b> 握拳/双击 (燃烧轰鸣音)</div></li>
+                <li><span class="guide-icon">👋</span> <div><b>挥动：</b> 左右挥手 切换聚焦视图</div></li>
+                <li><span class="guide-icon">✨</span> <div><b>律动：</b> 环境光随音乐鼓点呼吸</div></li>
+            </ul>
+        </div>
+        <div id="history-panel">
+            <div class="panel-title">启示录 / LOGS</div>
+            <div id="log-list"></div>
+        </div>
+    </div>
+
+    <div class="right-panel-group">
+        <div id="cam-container">
+            <video id="v-preview" autoplay playsinline></video>
+        </div>
+        <button class="cam-toggle-btn" onclick="toggleCamera()">👁️ 显/隐摄像头</button>
+
+        <div class="panel-title" style="margin-top:5px; text-align:right; width:100%">命运牌阵 / SPREAD</div>
+        <div id="drawn-cards-container">
+            <div class="drawn-card-slot" id="slot-0"><div class="slot-tag">I (现在)</div></div>
+            <div class="drawn-card-slot" id="slot-1"><div class="slot-tag">II (过去)</div></div>
+            <div class="drawn-card-slot" id="slot-2"><div class="slot-tag">III (远古)</div></div>
+        </div>
+    </div>
+
+    <div id="card-display">
+        <div id="c-name">THE FOOL</div>
+        <div id="c-orient">正位 / UPRIGHT</div>
+        <div id="c-meaning">开始、自由、纯真、自发性</div>
+    </div>
+</div>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    let isVisionStarted = false;
+    let SFX_VOLUME = 0.8;
+    let analyser, dataArray;
+
+    // ==========================================
+    // 🔊 AUDIO ENGINE PRO (SYNTH & ANALYZER)
+    // ==========================================
+    const AudioEngine = {
+        ctx: null,
+        init: function() {
+            window.AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+            
+            // 初始化频谱分析器
+            const bgmEl = document.getElementById('main-bgm');
+            // 防止重复连接导致报错
+            if(!this.sourceNode) {
+                this.sourceNode = this.ctx.createMediaElementSource(bgmEl);
+                analyser = this.ctx.createAnalyser();
+                analyser.fftSize = 64; 
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                this.sourceNode.connect(analyser);
+                analyser.connect(this.ctx.destination);
+            }
+        },
+        // 核心：创建包络振荡器
+        playOsc: function(freq, type, startTime, dur, vol) {
+            if(!this.ctx) this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, startTime);
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(vol * SFX_VOLUME, startTime + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + dur);
+        },
+        // 核心：创建噪音 (用于翻牌/燃烧)
+        playNoise: function(startTime, dur, vol, filterFreq) {
+            if(!this.ctx) this.init();
+            const bufferSize = this.ctx.sampleRate * dur;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(vol * SFX_VOLUME, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+
+            if (filterFreq) {
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = "lowpass"; filter.frequency.value = filterFreq;
+                noise.connect(filter); filter.connect(gain);
+            } else { noise.connect(gain); }
+            gain.connect(this.ctx.destination);
+            noise.start(startTime);
+        },
+        playChime: function() {
+            if(!this.ctx) this.init();
+            const t = this.ctx.currentTime;
+            this.playOsc(880.0, 'sine', t, 2.0, 0.1); 
+            this.playOsc(1108.7, 'sine', t+0.05, 2.0, 0.1); 
+            this.playOsc(1318.5, 'sine', t+0.1, 2.0, 0.1); 
+        },
+        playFlip: function() {
+            if(!this.ctx) this.init();
+            const t = this.ctx.currentTime;
+            this.playNoise(t, 0.2, 0.4, 2500);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.frequency.setValueAtTime(800, t);
+            osc.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+            gain.gain.setValueAtTime(0.3 * SFX_VOLUME, t);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.1);
+        },
+        playBurn: function() {
+            if(!this.ctx) this.init();
+            const t = this.ctx.currentTime;
+            this.playNoise(t, 2.5, 0.8, 150); 
+            for(let i=0; i<8; i++) { setTimeout(() => this.playNoise(this.ctx.currentTime, 0.05, 0.5, 3000), Math.random() * 2000); }
+        }
+    };
+    window.AudioEngine = AudioEngine;
+
+    // === 音频可视化逻辑 ===
+    function updateAudioViz() {
+        if(!analyser || !dataArray) return 0;
+        analyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        const bars = document.querySelectorAll('.spec-bar');
+        for(let i=0; i<12; i++) {
+            const val = dataArray[i+2] || 0; 
+            sum += val;
+            if(bars[i]) bars[i].style.height = Math.max(2, val/255 * 18) + 'px';
+        }
+        return sum / 12; // 平均音量
+    }
+
+    // ==========================================
+    // UI 控制逻辑
+    // ==========================================
+    window.updateVolumes = () => {
+        const bgmSlider = document.getElementById('vol-bgm');
+        const sfxSlider = document.getElementById('vol-sfx');
+        const audio = document.getElementById('main-bgm');
+        audio.volume = parseFloat(bgmSlider.value);
+        document.getElementById('bgm-val').innerText = Math.round(bgmSlider.value * 100) + "%";
+        SFX_VOLUME = parseFloat(sfxSlider.value);
+        document.getElementById('sfx-val').innerText = Math.round(sfxSlider.value * 100) + "%";
+    };
+
+    window.changeBGM = (selectEl) => {
+        const audio = document.getElementById('main-bgm');
+        const status = document.getElementById('music-status');
+        if (selectEl.value === 'upload') { document.getElementById('bgm-upload').click(); selectEl.value = audio.src; return; }
+        audio.src = selectEl.value;
+        audio.volume = document.getElementById('vol-bgm').value;
+        status.innerText = "加载中...";
+        audio.play().then(() => {
+            status.innerText = "播放: " + selectEl.options[selectEl.selectedIndex].text.split('(')[0];
+            status.style.color = "#00ff88";
+        }).catch(e => { status.innerText = "等待交互..."; status.style.color = "#aaa"; });
+    };
+
+    window.handleFileUpload = (input) => {
+        const file = input.files[0];
+        if(!file) return;
+        const audio = document.getElementById('main-bgm');
+        const status = document.getElementById('music-status');
+        const select = document.getElementById('bgm-select');
+        const url = URL.createObjectURL(file);
+        audio.src = url;
+        audio.volume = document.getElementById('vol-bgm').value;
+        let opt = select.querySelector('option[value="custom"]');
+        if(!opt) { opt = document.createElement('option'); opt.value = "custom"; select.insertBefore(opt, select.lastElementChild); }
+        opt.text = "📂 " + file.name.substring(0, 15); opt.selected = true;
+        audio.play().then(() => { status.innerText = "本地: " + file.name; status.style.color = "#00ff88"; }).catch(() => { status.innerText = "已就绪"; });
+    };
+
+    window.enterVision = () => {
+        AudioEngine.init(); 
+        const audio = document.getElementById('main-bgm');
+        audio.volume = document.getElementById('vol-bgm').value;
+        if(audio.paused) audio.play().catch(e => console.log("Audio play failed:", e));
+
+        const startScreen = document.getElementById('start-screen');
+        startScreen.classList.add('hidden');
+        document.getElementById('ui-layer').classList.add('active');
+        document.body.style.cursor = 'none';
+        isVisionStarted = true;
+        setTimeout(() => { startScreen.style.display = 'none'; }, 1500);
+    };
+
+    window.toggleGallery = () => {
+        const gal = document.getElementById('deck-gallery');
+        const grid = document.getElementById('gallery-grid');
+        if (!gal.classList.contains('active')) {
+            if (grid.children.length === 0) populateGallery();
+            gal.classList.add('active');
+        } else {
+            gal.classList.remove('active');
+        }
+    };
+
+    const generateMinor = (suit, suitName, suitIdPrefix) => {
+        const cards = [];
+        const ranks = [
+            { id: "ac", name: "首牌", up: "新机会、潜力", rev: "错失机会" },
+            { id: "02", name: "二", up: "平衡、合作", rev: "失衡、分歧" },
+            { id: "03", name: "三", up: "进展、初步成果", rev: "延迟、失望" },
+            { id: "04", name: "四", up: "稳定、庆祝", rev: "停滞、无聊" },
+            { id: "05", name: "五", up: "冲突、竞争", rev: "解决冲突" },
+            { id: "06", name: "六", up: "胜利、回忆", rev: "执着过去" },
+            { id: "07", name: "七", up: "防御、坚持", rev: "放弃" },
+            { id: "08", name: "八", up: "迅速、行动", rev: "延迟" },
+            { id: "09", name: "九", up: "韧性、满足", rev: "疲惫" },
+            { id: "10", name: "十", up: "圆满、负担", rev: "破碎" },
+            { id: "pa", name: "侍从", up: "新消息、好奇", rev: "坏消息" },
+            { id: "kn", name: "骑士", up: "行动、冲动", rev: "鲁莽" },
+            { id: "qu", name: "王后", up: "直觉、自信", rev: "嫉妒" },
+            { id: "ki", name: "国王", up: "权威、掌控", rev: "专制" }
+        ];
+        ranks.forEach(r => {
+            cards.push({ id: suitIdPrefix + r.id, suit: suit, name: `${suitName}${r.name}`, up: r.up, rev: r.rev });
+        });
+        return cards;
+    };
+
+    const MAJORS = [
+        { id: "ar00", name: "愚者", up: "自由、新开始", rev: "鲁莽" },
+        { id: "ar01", name: "魔术师", up: "意志、显化", rev: "操纵" },
+        { id: "ar02", name: "女祭司", up: "直觉、潜意识", rev: "秘密" },
+        { id: "ar03", name: "女皇", up: "丰盛、母性", rev: "依赖" },
+        { id: "ar04", name: "皇帝", up: "权威、结构", rev: "暴政" },
+        { id: "ar05", name: "教皇", up: "传统、信仰", rev: "叛逆" },
+        { id: "ar06", name: "恋人", up: "结合、选择", rev: "失调" },
+        { id: "ar07", name: "战车", up: "胜利、意志力", rev: "失控" },
+        { id: "ar08", name: "力量", up: "勇气、耐力", rev: "软弱" },
+        { id: "ar09", name: "隐士", up: "内省、孤独", rev: "孤立" },
+        { id: "ar10", name: "命运之轮", up: "转机、周期", rev: "厄运" },
+        { id: "ar11", name: "正义", up: "公正、真理", rev: "不公" },
+        { id: "ar12", name: "倒吊人", up: "牺牲、换位", rev: "拖延" },
+        { id: "ar13", name: "死神", up: "结束、转化", rev: "抗拒改变" },
+        { id: "ar14", name: "节制", up: "平衡、融合", rev: "失衡" },
+        { id: "ar15", name: "恶魔", up: "束缚、物质", rev: "释放" },
+        { id: "ar16", name: "高塔", up: "剧变、崩塌", rev: "恐惧" },
+        { id: "ar17", name: "星星", up: "希望、灵感", rev: "失望" },
+        { id: "ar18", name: "月亮", up: "幻觉、直觉", rev: "困惑" },
+        { id: "ar19", name: "太阳", up: "成功、生命力", rev: "消沉" },
+        { id: "ar20", name: "审判", up: "觉醒、重生", rev: "自我怀疑" },
+        { id: "ar21", name: "世界", up: "圆满、完成", rev: "未完成" }
+    ];
+
+    const TAROT_DECK = [ ...MAJORS, ...generateMinor("wands", "权杖", "wa"), ...generateMinor("cups", "圣杯", "cu"), ...generateMinor("swords", "宝剑", "sw"), ...generateMinor("pentacles", "星币", "pe") ];
+    const FRONT_URL = (id) => `https://images.weserv.nl/?url=www.sacred-texts.com/tarot/pkt/img/${id}.jpg&w=400&output=webp`;
+
+    function populateGallery() {
+        const grid = document.getElementById('gallery-grid');
+        TAROT_DECK.forEach(card => {
+            const cardDiv = document.createElement('div');
+            cardDiv.className = 'gallery-card';
+            cardDiv.innerHTML = `<img src="${FRONT_URL(card.id)}" loading="lazy"><div class="g-card-name">${card.name}</div>`;
+            grid.appendChild(cardDiv);
+        });
+    }
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    
+    renderer.domElement.style.position = 'fixed';
+    renderer.domElement.style.top = '0';
+    renderer.domElement.style.left = '0';
+    renderer.domElement.style.zIndex = '5';
+    renderer.domElement.style.pointerEvents = 'none';
+    
+    document.body.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    const spot = new THREE.SpotLight(0xffd700, 35);
+    spot.position.set(0, 6, 8);
+    spot.castShadow = true;
+    scene.add(ambient, spot);
+    camera.position.z = 10;
+
+    function createBackTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 880; const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(256, 440, 50, 256, 440, 600);
+        gradient.addColorStop(0, "#2a1a3e"); gradient.addColorStop(1, "#08040b");
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, 512, 880);
+        ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 4; ctx.strokeRect(20, 20, 472, 840);
+        ctx.lineWidth = 2; ctx.strokeRect(35, 35, 442, 810);
+        ctx.beginPath(); ctx.moveTo(256, 100); ctx.lineTo(400, 440); ctx.lineTo(256, 780); ctx.lineTo(112, 440); ctx.closePath(); ctx.stroke();
+        ctx.save(); ctx.translate(256, 440); ctx.beginPath(); ctx.arc(0, 0, 80, 0, Math.PI*2); ctx.stroke();
+        ctx.beginPath(); for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.moveTo(0, 0); ctx.lineTo(0, -60); } ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "rgba(255, 215, 0, 0.05)"; for(let i=0; i<300; i++) { ctx.beginPath(); ctx.arc(Math.random()*512, Math.random()*880, Math.random()*2, 0, Math.PI*2); ctx.fill(); }
+        const texture = new THREE.CanvasTexture(canvas); texture.anisotropy = 4; return texture;
+    }
+    const backTexture = createBackTexture();
+
+    // === SHADER (保持镭射金效果，因为这个不会遮挡背景) ===
+    const HOLO_VERTEX_SHADER = `
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        void main() {
+            vUv = uv;
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            vViewPosition = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+        }
+    `;
+    const HOLO_FRAGMENT_SHADER = `
+        uniform sampler2D map;
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        vec3 spectral(float t) {
+            vec3 a = vec3(0.5, 0.5, 0.5);
+            vec3 b = vec3(0.5, 0.5, 0.5);
+            vec3 c = vec3(1.0, 1.0, 1.0);
+            vec3 d = vec3(0.263, 0.416, 0.557);
+            return a + b * cos(6.28318 * (c * t + d));
+        }
+        void main() {
+            vec4 texColor = texture2D(map, vUv);
+            vec3 viewDir = normalize(vViewPosition);
+            vec3 normal = normalize(vNormal);
+            float fresnel = dot(viewDir, normal);
+            float luminance = dot(texColor.rgb, vec3(0.299, 0.587, 0.114));
+            float isGold = smoothstep(0.4, 0.6, luminance);
+            vec3 holoColor = spectral(fresnel * 2.5 + vUv.y);
+            vec3 finalColor = mix(texColor.rgb * 0.5, holoColor + vec3(1.0, 0.8, 0.2), isGold * 0.8 * (1.0-fresnel));
+            gl_FragColor = vec4(finalColor, 1.0);
+        }
+    `;
+
+    let cardMesh = null;
+    let isGrabbing = false;
+    let inputMode = 'HAND'; 
+    let handTarget = new THREE.Vector3(0, 0, 0);
+    let drawnCards = [];
+    let lastHandX = 0.5; 
+    let lastSwipeTime = 0;
+    const SWIPE_THRESHOLD = 0.08; 
+    const SWIPE_COOLDOWN = 1000;  
+
+    window.openFocusView = () => {
+        const view = document.getElementById('focus-view');
+        const box = document.getElementById('focus-cards-box');
+        let contentHtml = '';
+        if (drawnCards.length === 0) {
+            contentHtml = `<div style="text-align:center; color:#888; letter-spacing:2px; animation: breathe 2s infinite;">
+                <div style="font-size:3rem; margin-bottom:20px;">📿</div>
+                <div>尚未抽取命运牌</div>
+                <div style="font-size:0.8rem; margin-top:10px; opacity:0.6">请先用手势抽取并握拳归位</div>
+            </div>`;
+        } else {
+            let displayOrder = [];
+            if(drawnCards[2]) displayOrder.push({data: drawnCards[2], label: 'III. ANCIENT'});
+            if(drawnCards[1]) displayOrder.push({data: drawnCards[1], label: 'II. PAST'});
+            if(drawnCards[0]) displayOrder.push({data: drawnCards[0], label: 'I. PRESENT'});
+            contentHtml = displayOrder.map(item => `
+                <div class="focus-card-item">
+                    <img src="${FRONT_URL(item.data.id)}" style="transform: ${item.data.isReversed ? 'rotate(180deg)' : 'none'}">
+                    <div class="focus-label">${item.label}<br><span style="font-size:12px;color:#fff">${item.data.name}</span></div>
+                </div>
+            `).join('');
+        }
+        box.innerHTML = contentHtml;
+        view.classList.add('active');
+        AudioEngine.playFlip(); 
+    };
+
+    window.closeFocusView = () => {
+        const view = document.getElementById('focus-view');
+        const container = view.querySelector('.focus-cards-container');
+        if(container) {
+            container.style.transform = "translateX(100px) scale(0.9)";
+            container.style.opacity = "0";
+        }
+        setTimeout(() => {
+            view.classList.remove('active');
+            if(container) { container.style.transform = ""; container.style.opacity = ""; }
+        }, 300);
+    };
+
+    let isBurning = false;
+    window.triggerBurnReset = () => {
+        if(isBurning) return;
+        isBurning = true;
+        AudioEngine.playBurn(); 
+        createSacredFire();
+        const cards = document.querySelectorAll('.focus-card-item');
+        cards.forEach(c => c.classList.add('burning'));
+        const tip = document.querySelector('.focus-tip');
+        if(tip) tip.style.opacity = 0;
+
+        setTimeout(() => {
+            drawnCards = []; 
+            for(let i=0; i<3; i++) {
+                 const slot = document.getElementById(`slot-${i}`);
+                 slot.innerHTML = `<div class="slot-tag">${i===0?'PRESENT':(i===1?'PAST':'ANCIENT')}</div>`;
+                 slot.style.borderColor = ""; slot.style.boxShadow = "";
+            }
+            document.getElementById('log-list').innerHTML = '';
+            window.closeFocusView();
+            isBurning = false;
+            if(tip) tip.style.opacity = 1;
+            if(!cardMesh) spawnCard();
+        }, 5000); 
+    };
+
+    const cursorEl = document.getElementById('hand-cursor');
+    window.toggleCamera = () => { document.getElementById('cam-container').classList.toggle('hidden'); };
+    window.addEventListener('mousedown', (e) => { if (e.buttons === 3) { e.preventDefault(); window.toggleCamera(); } });
+    document.addEventListener('contextmenu', e => e.preventDefault());
+
+    function spawnCard() {
+        const available = TAROT_DECK.filter(card => !drawnCards.some(drawn => drawn.id === card.id));
+        const pool = available.length > 0 ? available : TAROT_DECK;
+        const data = pool[Math.floor(Math.random() * pool.length)];
+        const isReversed = Math.random() < 0.5;
+        const geometry = new THREE.BoxGeometry(2.8, 4.8, 0.08);
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        
+        const holoMaterial = new THREE.ShaderMaterial({
+            uniforms: { map: { value: backTexture } },
+            vertexShader: HOLO_VERTEX_SHADER,
+            fragmentShader: HOLO_FRAGMENT_SHADER
+        });
+
+        const materials = [
+            new THREE.MeshStandardMaterial({color: 0x111111}), new THREE.MeshStandardMaterial({color: 0x111111}),
+            new THREE.MeshStandardMaterial({color: 0x111111}), new THREE.MeshStandardMaterial({color: 0x111111}),
+            new THREE.MeshStandardMaterial({map: loader.load(FRONT_URL(data.id)), roughness: 0.4}),
+            holoMaterial 
+        ];
+        cardMesh = new THREE.Mesh(geometry, materials);
+        cardMesh.userData = { ...data, isReversed };
+        cardMesh.position.set(0, -9, 0);
+        cardMesh.rotation.y = Math.PI; 
+        scene.add(cardMesh);
+        AudioEngine.playFlip(); 
+    }
+
+    function createAshEffect(originMesh) {
+        const count = 2000;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        const vel = new Float32Array(count * 3);
+        for(let i=0; i<count; i++) {
+            pos[i*3] = originMesh.position.x + (Math.random()-0.5) * 2.8;
+            pos[i*3+1] = originMesh.position.y + (Math.random()-0.5) * 4.8;
+            pos[i*3+2] = originMesh.position.z + (Math.random()-0.5) * 0.1;
+            vel[i*3] = (Math.random()-0.5) * 0.05; vel[i*3+1] = Math.random() * 0.08; vel[i*3+2] = (Math.random()-0.5) * 0.05;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({ size: 0.04, color: 0xcccccc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        function animateAsh() {
+            const positions = points.geometry.attributes.position.array;
+            for(let i=0; i<count; i++) { positions[i*3] += vel[i*3]; positions[i*3+1] += vel[i*3+1]; positions[i*3+2] += vel[i*3+2]; }
+            points.geometry.attributes.position.needsUpdate = true;
+            points.material.opacity *= 0.95;
+            if(points.material.opacity > 0.01) requestAnimationFrame(animateAsh); else scene.remove(points);
+        }
+        animateAsh();
+    }
+
+    function createSacredFire() {
+        const particleCount = 4000;
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        const sizes = new Float32Array(particleCount);
+        const velocities = []; 
+        const colorGold = new THREE.Color(0xffd700);
+        const colorRed = new THREE.Color(0xff4500);
+        const colorAsh = new THREE.Color(0x333333);
+        for (let i = 0; i < particleCount; i++) {
+            const x = (Math.random() - 0.5) * 25; 
+            const y = -12 + Math.random() * 5; 
+            const z = (Math.random() - 0.5) * 5; 
+            positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z;
+            colors[i * 3] = colorGold.r; colors[i * 3 + 1] = colorGold.g; colors[i * 3 + 2] = colorGold.b;
+            sizes[i] = Math.random() * 0.2 + 0.05; 
+            velocities.push({ y: Math.random() * 0.1 + 0.05, x: (Math.random() - 0.5) * 0.02, z: (Math.random() - 0.5) * 0.02, angle: Math.random() * Math.PI * 2 });
+        }
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+        const material = new THREE.PointsMaterial({ size: 0.15, vertexColors: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+        const fireSystem = new THREE.Points(geometry, material);
+        scene.add(fireSystem);
+
+        let frames = 0;
+        function animateFire() {
+            const pos = geometry.attributes.position.array;
+            const col = geometry.attributes.color.array;
+            for (let i = 0; i < particleCount; i++) {
+                const v = velocities[i];
+                v.angle += 0.02; 
+                pos[i*3] += Math.cos(v.angle) * 0.05 + v.x; pos[i*3+1] += v.y; pos[i*3+2] += Math.sin(v.angle) * 0.05 + v.z;
+                v.y += 0.001;
+                const height = pos[i*3+1];
+                let targetColor = colorGold;
+                if (height > -5) targetColor = colorRed;
+                if (height > 2) targetColor = colorAsh;
+                col[i*3] = col[i*3] * 0.95 + targetColor.r * 0.05; col[i*3+1] = col[i*3+1] * 0.95 + targetColor.g * 0.05; col[i*3+2] = col[i*3+2] * 0.95 + targetColor.b * 0.05;
+            }
+            geometry.attributes.position.needsUpdate = true; geometry.attributes.color.needsUpdate = true;
+            frames++;
+            if (frames > 200) material.opacity *= 0.96;
+            if (material.opacity > 0.01) requestAnimationFrame(animateFire); else { scene.remove(fireSystem); geometry.dispose(); material.dispose(); }
+        }
+        animateFire();
+    }
+
+    function updateDrawnUI(newData) {
+        drawnCards.unshift(newData);
+        if(drawnCards.length > 3) drawnCards.pop();
+        for(let i=0; i<3; i++) {
+            const slot = document.getElementById(`slot-${i}`);
+            slot.innerHTML = `<div class="slot-tag">${i===0?'PRESENT':(i===1?'PAST':'ANCIENT')}</div>`;
+            if(drawnCards[i]) {
+                const img = document.createElement('img');
+                img.src = FRONT_URL(drawnCards[i].id);
+                img.crossOrigin = "anonymous"; 
+                if(drawnCards[i].isReversed) img.style.transform = "rotate(180deg)";
+                slot.appendChild(img);
+                slot.style.borderColor = "var(--gold)";
+                slot.style.boxShadow = "0 0 15px rgba(255, 215, 0, 0.4)";
+            }
+        }
+        const log = document.getElementById('log-list');
+        const item = document.createElement('div');
+        item.className = 'log-item';
+        item.innerText = `${newData.name} [${newData.isReversed?'逆':'正'}]`;
+        log.prepend(item);
+    }
+
+    function updateCursorVisual(x, y, active, mode) {
+        if (!active) { cursorEl.style.opacity = '0'; return; }
+        cursorEl.style.opacity = '1';
+        cursorEl.style.left = `${x * window.innerWidth}px`;
+        cursorEl.style.top = `${y * window.innerHeight}px`;
+        if (mode === 'GRAB') {
+            cursorEl.style.borderColor = "#ffd700"; cursorEl.style.backgroundColor = "rgba(255, 215, 0, 0.2)";
+            cursorEl.style.transform = "translate(-50%, -50%) scale(0.8)"; cursorEl.style.color = "#ffd700";
+        } else if (mode === 'FIST') {
+            cursorEl.style.borderColor = "#ff4444"; cursorEl.style.backgroundColor = "rgba(255, 68, 68, 0.2)";
+            cursorEl.style.transform = "translate(-50%, -50%) scale(1.3)"; cursorEl.style.color = "#ff4444";
+        } else {
+            cursorEl.style.borderColor = "#00ff88"; cursorEl.style.backgroundColor = "rgba(0, 255, 136, 0.1)";
+            cursorEl.style.transform = "translate(-50%, -50%) scale(1)"; cursorEl.style.color = "#00ff88";
+        }
+    }
+
+    function updateGameLogic(isPinching, isFist) {
+        if(!cardMesh) return;
+        if(!isGrabbing) {
+            const targetPos = new THREE.Vector3(handTarget.x * 0.3, handTarget.y * 0.3, 0);
+            
+            // 悬浮音效逻辑 (限频)
+            if(cardMesh.position.distanceTo(targetPos) > 0.5 && Math.random() > 0.95) {
+                AudioEngine.playChime();
+            }
+
+            cardMesh.position.lerp(targetPos, 0.1);
+            cardMesh.rotation.z = (handTarget.x * 0.05) + Math.sin(Date.now()*0.002)*0.05;
+            cardMesh.rotation.y = Math.PI + (handTarget.x * 0.05);
+            if(isPinching) {
+                isGrabbing = true;
+                const d = cardMesh.userData;
+                document.getElementById('c-name').innerText = d.name;
+                document.getElementById('c-orient').innerText = d.isReversed ? "逆位 / REVERSED" : "正位 / UPRIGHT";
+                document.getElementById('c-meaning').innerText = d.isReversed ? d.rev : d.up;
+                document.getElementById('card-display').classList.add('visible');
+                AudioEngine.playFlip(); // 翻牌音效
+            }
+        } else {
+            cardMesh.position.lerp(new THREE.Vector3(0, 0, 1.5), 0.1);
+            cardMesh.rotation.y = THREE.MathUtils.lerp(cardMesh.rotation.y, 0, 0.1);
+            const targetZ = cardMesh.userData.isReversed ? Math.PI : 0;
+            cardMesh.rotation.z = THREE.MathUtils.lerp(cardMesh.rotation.z, targetZ, 0.1);
+            if(isFist) {
+                updateDrawnUI(cardMesh.userData);
+                createAshEffect(cardMesh);
+                scene.remove(cardMesh);
+                cardMesh = null;
+                isGrabbing = false;
+                document.getElementById('card-display').classList.remove('visible');
+                AudioEngine.playFlip(); // 归位音效
+                setTimeout(spawnCard, 1500);
+            }
+        }
+    }
+
+    const video = document.getElementById('v-preview');
+    const hands = new Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.7 });
+    
+    hands.onResults(results => {
+        if (!isVisionStarted) return;
+        if(inputMode !== 'HAND') return;
+        
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            document.getElementById('mode-tag').innerText = "灵境：已连接";
+            const lm = results.multiHandLandmarks[0];
+            const cursorX = 1 - lm[9].x; 
+            const cursorY = lm[9].y;
+
+            const isPinching = Math.hypot(lm[8].x - lm[4].x, lm[8].y - lm[4].y) < 0.06;
+            const isFist = lm[12].y > lm[9].y && lm[20].y > lm[17].y; 
+
+            const now = Date.now();
+            const focusView = document.getElementById('focus-view');
+            const isFocusActive = focusView.classList.contains('active');
+
+            if (now - lastSwipeTime > SWIPE_COOLDOWN) {
+                const deltaX = cursorX - lastHandX; 
+                if (!isFocusActive && deltaX < -SWIPE_THRESHOLD && lastHandX > 0.4) {
+                    window.openFocusView(); lastSwipeTime = now;
+                }
+                else if (isFocusActive && deltaX > SWIPE_THRESHOLD) {
+                    window.closeFocusView(); lastSwipeTime = now;
+                }
+            }
+            lastHandX = cursorX; 
+
+            if(isFocusActive) {
+                if(isFist && !isBurning) { window.triggerBurnReset(); }
+                updateCursorVisual(cursorX, cursorY, true, isFist ? 'FIST' : 'Hover'); 
+                return;
+            }
+
+            handTarget.set((cursorX - 0.5) * 16, (cursorY - 0.5) * -12, 0);
+            let cursorMode = 'Hover';
+            if(isPinching) cursorMode = 'GRAB';
+            if(isFist) cursorMode = 'FIST';
+            updateCursorVisual(cursorX, cursorY, true, cursorMode);
+            updateGameLogic(isPinching, isFist);
+            
+        } else {
+            document.getElementById('mode-tag').innerText = "灵境：搜寻手印...";
+            updateCursorVisual(0, 0, false, 'Hover');
+            lastHandX = 0.5; 
+        }
+    });
+
+    const cameraUtils = new Camera(video, { onFrame: async () => { await hands.send({image: video}); }, width: 640, height: 480 });
+    cameraUtils.start();
+
+    window.switchInput = () => {
+        inputMode = (inputMode === 'HAND' ? 'MOUSE' : 'HAND');
+        document.getElementById('mode-tag').innerText = inputMode + " 模式";
+        updateCursorVisual(0, 0, false, 'Hover');
+        if(inputMode === 'MOUSE') {
+            window.onmousemove = (e) => {
+                const nx = e.clientX / window.innerWidth;
+                const ny = e.clientY / window.innerHeight;
+                handTarget.x = (nx - 0.5) * 16;
+                handTarget.y = -(ny - 0.5) * 12;
+                updateCursorVisual(nx, ny, true, 'Hover');
+                if(!isGrabbing && cardMesh) {
+                     if(cardMesh.position.distanceTo(new THREE.Vector3(handTarget.x*0.3, handTarget.y*0.3, 0)) > 0.5) {
+                         if(Math.random() > 0.95) AudioEngine.playChime();
+                     }
+                }
+            };
+            window.onmousedown = (e) => {
+                if (e.buttons === 1) { 
+                    updateCursorVisual(e.clientX/window.innerWidth, e.clientY/window.innerHeight, true, 'GRAB');
+                    updateGameLogic(true, false);
+                }
+            };
+            window.onmouseup = (e) => { updateCursorVisual(e.clientX/window.innerWidth, e.clientY/window.innerHeight, true, 'Hover'); };
+            window.ondblclick = (e) => {
+                updateCursorVisual(e.clientX/window.innerWidth, e.clientY/window.innerHeight, true, 'FIST');
+                updateGameLogic(false, true);
+            };
+        } else {
+            window.onmousemove = null; window.onmousedown = null; window.onmouseup = null; window.ondblclick = null;
+            window.addEventListener('mousedown', (e) => { if (e.buttons === 3) { e.preventDefault(); window.toggleCamera(); } });
+        }
+    };
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    spawnCard();
+    function animate() { 
+        requestAnimationFrame(animate); 
+        
+        // Audio Reactivity (Driving Lights instead of Bloom)
+        const audioVal = updateAudioViz();
+        spot.intensity = 35 + (audioVal / 255) * 50; // Music beats drive the light intensity
+        
+        renderer.render(scene, camera); 
+    }
+    animate();
+
+</script>
+</body>
+</html>
