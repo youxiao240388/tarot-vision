@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'release/**', 'experiment/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install build tooling
+        run: npm ci
+      - name: Check deterministic single-file build
+        run: npm run build:check
+      - name: Static and archive-integrity tests
+        run: npm test
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Browser regression (offline, headless)
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          E2E_SCREENSHOTS: '1'
+        run: npm run test:e2e
+      - name: Upload E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7.1-e2e-screenshots
+          path: .e2e-artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 14

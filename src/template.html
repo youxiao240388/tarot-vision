@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-scene="temple" data-card-style="aurum">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>塔罗·灵境 | Tarot Vision V7.1 (Aurelia)</title>
+    
+    <style>
+        :root { 
+            --gold: #ffd700; 
+            --panel-bg: rgba(15, 15, 20, 0.85); 
+            --cursor-color: #00ff88;
+        }
+        
+        body { 
+            margin: 0; background: #050505; overflow: hidden; 
+            font-family: "Constantia", "Palatino", "Microsoft YaHei", serif; 
+            color: white; cursor: default; user-select: none;
+        }
+
+        /* === 1. 开始界面 === */
+        #start-screen {
+            position: fixed; inset: 0; z-index: 99999;
+            background-color: #020202;
+            background-image: radial-gradient(circle at center, #1a0b2e 0%, #000000 70%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 1.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 1.5s;
+        }
+        #start-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        /* === 🎛️ 音频控制台 === */
+        .music-panel {
+            position: absolute; top: 30px; left: 30px; z-index: 100000;
+            display: flex; flex-direction: column; gap: 12px;
+            background: var(--panel-bg); padding: 20px; border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.2); backdrop-filter: blur(15px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); width: 220px;
+            transition: 0.3s;
+        }
+        .music-panel:hover { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.15); }
+        
+        .panel-header { font-size: 11px; color: var(--gold); letter-spacing: 2px; text-transform: uppercase; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 5px; }
+        
+        .vol-group { display: flex; flex-direction: column; gap: 5px; }
+        .vol-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #aaa; }
+        .vol-slider { -webkit-appearance: none; width: 100%; height: 4px; background: #444; border-radius: 2px; outline: none; margin-top: 5px; }
+        .vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: var(--gold); border-radius: 50%; cursor: pointer; transition: 0.2s; }
+        .vol-slider::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 10px var(--gold); }
+
+        #bgm-select { background: rgba(0,0,0,0.4); color: #ccc; border: 1px solid #555; padding: 8px; font-size: 11px; border-radius: 6px; outline: none; font-family: inherit; width: 100%; cursor: pointer; transition: 0.3s; }
+        #bgm-select:hover { border-color: var(--gold); color: white; }
+        
+        .test-btn { background: transparent; border: 1px solid #555; color: #888; padding: 4px 10px; font-size: 9px; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        .test-btn:hover { border-color: var(--cursor-color); color: var(--cursor-color); background: rgba(0,255,136,0.1); }
+
+        #music-status { font-size: 9px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 5px; }
+
+        /* 频谱条 */
+        #spectrum-viz { width: 100%; height: 20px; display: flex; align-items: flex-end; gap: 2px; margin-top: 8px; opacity: 0.8; }
+        .spec-bar { flex: 1; background: var(--gold); height: 2px; transition: height 0.05s ease; border-radius: 2px 2px 0 0; }
+
+        .magic-circle {
+            width: 260px; height: 260px;
+            border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 50%;
+            position: relative; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.1);
+            animation: spin 20s linear infinite; margin-bottom: 40px;
+        }
+        .magic-circle::before { content: ''; position: absolute; inset: 15px; border: 1px dashed rgba(255, 215, 0, 0.5); border-radius: 50%; animation: spin 10s linear infinite reverse; }
+        .magic-circle::after { content: ''; position: absolute; width: 180px; height: 180px; border: 2px solid rgba(255, 215, 0, 0.2); transform: rotate(45deg); }
+        .inner-square { position: absolute; width: 180px; height: 180px; border: 2px solid rgba(255, 215, 0, 0.2); }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .title-group { text-align: center; position: relative; z-index: 2; margin-bottom: 50px; }
+        .main-title { 
+            font-size: 4rem; color: var(--gold); margin: 0; letter-spacing: 10px; font-weight: normal;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); animation: breathe 3s ease-in-out infinite;
+        }
+        .sub-title { font-size: 0.9rem; color: #888; letter-spacing: 5px; margin-top: 10px; text-transform: uppercase; }
+        @keyframes breathe { 0%, 100% { opacity: 0.8; text-shadow: 0 0 20px rgba(255,215,0,0.3); } 50% { opacity: 1; text-shadow: 0 0 40px rgba(255,215,0,0.8); } }
+
+        .start-btn {
+            background: transparent; border: 1px solid var(--gold); color: var(--gold);
+            padding: 15px 50px; font-size: 1.2rem; letter-spacing: 3px; cursor: pointer;
+            transition: 0.3s; position: relative; overflow: hidden;
+            font-family: inherit; text-transform: uppercase;
+        }
+        .start-btn:hover { background: rgba(255, 215, 0, 0.1); box-shadow: 0 0 30px rgba(255, 215, 0, 0.3); transform: scale(1.05); }
+        .tips { margin-top: 20px; font-size: 12px; color: #444; }
+
+        .deck-view-btn {
+            position: absolute; bottom: 40px; right: 40px;
+            color: #666; font-size: 12px; cursor: pointer;
+            border-bottom: 1px solid transparent; transition: 0.3s;
+            letter-spacing: 1px; display: flex; align-items: center; gap: 8px;
+        }
+        .deck-view-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+        /* === 全牌画廊 === */
+        #deck-gallery {
+            position: fixed; inset: 0; z-index: 100000;
+            background: rgba(5, 5, 8, 0.98); backdrop-filter: blur(20px);
+            display: flex; flex-direction: column;
+            opacity: 0; visibility: hidden; transition: 0.5s;
+        }
+        #deck-gallery.active { opacity: 1; visibility: visible; }
+        
+        .gallery-header {
+            padding: 30px 50px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.1); background: rgba(0,0,0,0.5);
+        }
+        .gallery-title { color: var(--gold); font-size: 1.5rem; letter-spacing: 3px; }
+        .close-gallery { 
+            background: none; border: 1px solid #444; color: #888; width: 40px; height: 40px; 
+            border-radius: 50%; cursor: pointer; font-size: 20px; transition: 0.3s;
+        }
+        .close-gallery:hover { border-color: var(--gold); color: var(--gold); transform: rotate(90deg); }
+
+        .gallery-content {
+            flex: 1; overflow-y: auto; padding: 40px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 30px; scrollbar-width: thin; scrollbar-color: #444 #111;
+        }
+        .gallery-card { display: flex; flex-direction: column; align-items: center; gap: 10px; transition: 0.3s; cursor: pointer; }
+        .gallery-card:hover { transform: translateY(-10px); }
+        .gallery-card img { width: 100%; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transition: 0.3s; }
+        .gallery-card:hover img { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.2); }
+        .g-card-name { font-size: 12px; color: #888; text-align: center; letter-spacing: 1px; font-weight: bold; }
+
+        /* === 聚焦视图 === */
+        #focus-view {
+            position: fixed; inset: 0; z-index: 200000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            pointer-events: none;
+        }
+        #focus-view.active { opacity: 1; visibility: visible; pointer-events: auto; }
+        .focus-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); z-index: -1; }
+        .focus-cards-container { display: flex; gap: 30px; perspective: 1000px; transform: scale(0.8); transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #focus-view.active .focus-cards-container { transform: scale(1); }
+        .focus-card-item {
+            position: relative; width: 300px; height: 520px;
+            border-radius: 12px; box-shadow: 0 15px 50px rgba(0,0,0,0.7);
+            transform-style: preserve-3d; animation: floatCard 6s ease-in-out infinite;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+        .focus-card-item:nth-child(2) { animation-delay: 1s; margin-top: -40px; z-index: 10; border-color: var(--gold); box-shadow: 0 0 50px rgba(255,215,0,0.3); }
+        .focus-card-item:nth-child(3) { animation-delay: 2s; }
+        .focus-card-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+        .focus-label { position: absolute; bottom: -55px; left: 0; width: 100%; text-align: center; color: var(--gold); font-size: 1.4rem; text-transform: uppercase; letter-spacing: 3px; text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+        .focus-tip { margin-top: 60px; color: #666; font-size: 12px; letter-spacing: 2px; animation: breathe 3s infinite; cursor: pointer; }
+        @keyframes floatCard { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .focus-card-item.burning { animation: holyBurn 5s forwards cubic-bezier(0.4, 0, 0.2, 1) !important; pointer-events: none; }
+        @keyframes holyBurn {
+            0% { filter: brightness(1) contrast(1); transform: scale(1) translateY(0); opacity: 1; }
+            20% { filter: brightness(3) contrast(1.5) drop-shadow(0 0 30px rgba(255, 215, 0, 0.8)); transform: scale(1.02) translateY(-10px); }
+            40% { filter: brightness(2) sepia(1) hue-rotate(-20deg) blur(1px); transform: scale(1.05) translateY(-30px) rotate(1deg); opacity: 0.9; }
+            70% { filter: brightness(1.5) grayscale(0.8) blur(5px); transform: scale(1.1) translateY(-80px) rotate(-2deg); opacity: 0.6; }
+            100% { filter: brightness(0) blur(20px); transform: scale(1.2) translateY(-150px); opacity: 0; }
+        }
+
+        /* === 背景系统 (完美回归) === */
+        #table-background { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .deep-space { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #1a0b2e 0%, #090510 40%, #000000 100%); z-index: 1; }
+        .nebula-clouds { 
+            position: absolute; inset: -50%; 
+            background-image: radial-gradient(circle at 50% 50%, rgba(76, 29, 149, 0.15), transparent 60%), radial-gradient(circle at 80% 20%, rgba(255, 215, 0, 0.05), transparent 40%);
+            filter: blur(60px); animation: nebulaFlow 60s linear infinite alternate; z-index: 2; opacity: 0.8;
+        }
+        @keyframes nebulaFlow { 0% { transform: rotate(0deg) scale(1); } 100% { transform: rotate(10deg) scale(1.1); } }
+        .stars-layer {
+            position: absolute; inset: 0; z-index: 3; opacity: 0.4;
+            background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px), radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px);
+            background-size: 550px 550px, 350px 350px;
+            animation: starTwinkle 5s infinite alternate;
+        }
+        @keyframes starTwinkle { 0% { opacity: 0.3; } 100% { opacity: 0.5; } }
+        .sacred-geometry {
+            position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%) perspective(1000px) rotateX(20deg);
+            width: 80vh; height: 80vh; z-index: 4; pointer-events: none; opacity: 0.6;
+        }
+        .geo-ring { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 15px rgba(255, 215, 0, 0.05); }
+        .outer-rune { width: 100%; height: 100%; border: 1px dashed rgba(255, 215, 0, 0.15); animation: spinGeo 120s linear infinite; }
+        .middle-orbit { width: 70%; height: 70%; border: 1px solid rgba(255, 215, 0, 0.1); border-top: 2px solid rgba(255, 215, 0, 0.4); animation: spinGeo 40s linear infinite reverse; }
+        .inner-star { width: 40%; height: 40%; border: 1px double rgba(255, 215, 0, 0.2); animation: pulseGeo 4s ease-in-out infinite; }
+        .inner-star::before { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 215, 0, 0.1); transform: rotate(45deg); }
+        .core-light { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100px; height: 100px; background: radial-gradient(circle, rgba(255,215,0,0.1) 0%, transparent 70%); animation: coreBreathe 6s ease-in-out infinite; }
+        
+        @keyframes spinGeo { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes pulseGeo { 0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; } 50% { transform: translate(-50%, -50%) scale(1.05); opacity: 0.8; } }
+        @keyframes coreBreathe { 0%, 100% { opacity: 0.3; scale: 1; } 50% { opacity: 0.8; scale: 1.5; } }
+
+        /* === UI 层级 === */
+        #ui-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20 !important; opacity: 0; transition: opacity 1s 0.5s; }
+        #ui-layer.active { opacity: 1; }
+        
+        #hand-cursor {
+            position: absolute; width: 32px; height: 32px;
+            border: 2px solid var(--cursor-color); background: rgba(0, 255, 136, 0.1);
+            border-radius: 50%; transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--cursor-color), inset 0 0 10px var(--cursor-color);
+            z-index: 9999 !important; pointer-events: none; opacity: 0; transition: 0.2s;
+        }
+        #hand-cursor::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: currentColor; transform: translate(-50%, -50%); border-radius: 50%; }
+
+        .left-panel-group { position: absolute; top: 25px; left: 25px; width: 240px; display: flex; flex-direction: column; gap: 15px; }
+        
+        #status-box, .ctrl-btn, .cam-toggle-btn, .deck-view-btn, .close-gallery, #bgm-select, .vol-slider, .test-btn { pointer-events: auto !important; cursor: pointer; }
+        
+        #status-box { pointer-events: auto; }
+        .badge { background: rgba(255, 215, 0, 0.05); border: 1px solid var(--gold); color: var(--gold); padding: 5px 15px; border-radius: 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; display: inline-block; backdrop-filter: blur(5px); }
+        .ctrl-btn { pointer-events: auto; background: rgba(0,0,0,0.3); border: 1px solid #444; color: #aaa; padding: 8px 12px; cursor: pointer; margin-top: 8px; font-size: 11px; border-radius: 4px; transition: 0.3s; width: 100%; backdrop-filter: blur(5px); }
+        .ctrl-btn:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,215,0,0.1); }
+        #instruction-box, #history-panel { background: var(--panel-bg); padding: 18px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(15px); box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .panel-title { font-size: 11px; color: var(--gold); margin-bottom: 12px; letter-spacing: 2px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; font-weight: bold; }
+        .guide-list { list-style: none; padding: 0; margin: 0; font-size: 12px; color: #ccc; }
+        .guide-list li { margin-bottom: 10px; display: flex; align-items: flex-start; }
+        .guide-icon { width: 24px; text-align: center; margin-right: 5px; }
+
+        .right-panel-group { position: absolute; top: 25px; right: 10px; width: 160px; display: flex; flex-direction: column; gap: 15px; align-items: flex-end; }
+        #cam-container { position: relative; width: 160px; height: 120px; transition: 0.5s; transform-origin: top right; }
+        #v-preview { width: 100%; height: 100%; border-radius: 8px; border: 1px solid var(--border-glow); transform: scaleX(-1); object-fit: cover; background: #000; opacity: 0.8; transition: 0.5s; }
+        #hand-overlay { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; transform: scaleX(-1); pointer-events: none; z-index: 2; filter: drop-shadow(0 0 4px rgba(0,0,0,.65)); }
+        #cam-container.hidden { height: 10px; width: 40px; opacity: 0.5; margin-bottom: 10px; }
+        #cam-container.hidden #v-preview { opacity: 0; }
+        .cam-toggle-btn { pointer-events: auto; width: 100%; background: transparent; border: 1px solid #333; color: #666; font-size: 10px; cursor: pointer; padding: 4px 0; border-radius: 4px; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
+        .cam-toggle-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+        #drawn-cards-container { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+        .drawn-card-slot { width: 90px; height: 145px; border: 1px dashed rgba(255,215,0,0.15); border-radius: 6px; position: relative; overflow: hidden; transition: 0.5s; background: rgba(0,0,0,0.2); box-shadow: 0 0 10px rgba(0,0,0,0.3); backdrop-filter: blur(5px); }
+        .drawn-card-slot img { width: 100%; height: 100%; object-fit: cover; }
+        .slot-tag { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.8); font-size: 9px; text-align: center; color: var(--gold); padding: 3px 0; font-weight: bold; }
+
+        #card-display { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); text-align: center; width: 100%; opacity: 0; transition: 0.8s; pointer-events: none; }
+        #card-display.visible { opacity: 1; bottom: 15%; }
+        #c-name { font-size: 3rem; font-weight: bold; margin: 0; text-shadow: 0 0 20px rgba(255,215,0,0.6); letter-spacing: 2px; }
+        #c-orient { color: var(--gold); letter-spacing: 4px; font-size: 0.9rem; margin-top: 5px; text-transform: uppercase; }
+        #c-meaning { font-size: 1.2rem; color: #eee; margin: 15px auto; max-width: 600px; font-style: italic; text-shadow: 0 2px 5px black; }
+        
+        #log-list { max-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+        .log-item { font-size: 11px; color: #999; margin-bottom: 5px; border-left: 2px solid #555; padding-left: 8px; }
+
+        canvas { display: block; filter: contrast(1.15) brightness(1.1); }
+
+        /* ============================================================
+           V6.0 · AURUM — 阅读浮台、鼠标优先交互、净化与降级状态
+           ============================================================ */
+        :root {
+            --gold-soft: #f4dfa2;
+            --gold-deep: #c9a24c;
+            --violet-ink: #0d0918;
+            --border-glow: rgba(244, 223, 162, 0.3);
+        }
+        body { background: #050508; }
+        .tips { color: #948ba7; font-size: 13px; letter-spacing: 1px; }
+        .main-title {
+            background: linear-gradient(180deg, #fff4c7 0%, #f6d566 48%, #c69336 100%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            text-shadow: none; filter: drop-shadow(0 0 22px rgba(255, 210, 95, 0.32));
+        }
+        .music-panel { background: linear-gradient(150deg, rgba(20, 15, 32, .92), rgba(8, 8, 15, .88)); }
+        .panel-header, .panel-title { color: #e9cd7e; }
+        .guide-list { color: #d2cbdc; font-size: 11px; line-height: 1.55; }
+        .guide-list b { color: #f4dfa2; font-weight: normal; }
+        .guide-list li { margin-bottom: 9px; }
+        .guide-icon { color: #e8c45d; }
+        .ctrl-btn.reset-btn {
+            display: flex; align-items: center; justify-content: center; gap: 7px;
+            color: #ecd184; border-color: rgba(236, 209, 132, .34);
+            background: linear-gradient(135deg, rgba(196, 146, 57, .12), rgba(110, 78, 165, .1));
+            letter-spacing: 1px;
+        }
+        .ctrl-btn.reset-btn:hover:not(:disabled) {
+            color: #fff4c9; border-color: #f2d17a;
+            box-shadow: 0 0 20px rgba(244, 196, 92, .16);
+            background: linear-gradient(135deg, rgba(230, 172, 70, .2), rgba(135, 99, 196, .16));
+        }
+        .ctrl-btn:disabled { opacity: .38; cursor: default; pointer-events: none !important; }
+        .ctrl-btn.is-busy { color: #ffd980; border-color: #ffd980; opacity: .86; }
+
+        /* 鼠标/触控也拥有一等公民的聚焦入口 */
+        .spread-trigger {
+            pointer-events: auto; cursor: pointer; background: transparent; border: 0;
+            color: #e9cd7e; font-family: inherit; font-size: 11px; font-weight: bold;
+            letter-spacing: 2px; text-align: right; width: 100%;
+            margin-top: 2px; padding: 0 0 8px; border-bottom: 1px solid rgba(255, 255, 255, .1);
+            transition: color .25s, border-color .25s, opacity .25s;
+        }
+        .spread-trigger:hover:not(:disabled) { color: #fff4c9; border-color: rgba(244, 223, 162, .45); }
+        .spread-trigger:disabled { opacity: .45; cursor: default; }
+        .spread-trigger .spread-action { font-weight: normal; color: #a79b83; letter-spacing: 1px; margin-left: 4px; }
+        .slot-tag { letter-spacing: .2px; }
+        #cam-container.hidden { display: none; }
+        .cam-toggle-btn { display: none; }
+        .cam-toggle-btn.active { display: flex; }
+        #v-preview { border-color: rgba(244, 223, 162, .33); }
+
+        /* 解读从牌面移出，放进底部独立的暗色玻璃浮台 */
+        #card-display {
+            position: absolute; left: 50%; bottom: 22px;
+            width: min(620px, calc(100vw - 560px)); min-width: 380px;
+            transform: translate(-50%, 18px); opacity: 0; z-index: 40;
+            pointer-events: none; text-align: center;
+            transition: opacity .42s ease, transform .52s cubic-bezier(.2, .8, .2, 1);
+        }
+        #card-display.visible { opacity: 1; bottom: 22px; transform: translate(-50%, 0); }
+        .reading-inner {
+            position: relative; overflow: hidden; padding: 15px 30px 17px;
+            border-radius: 17px; border: 1px solid rgba(244, 223, 162, .29);
+            background: linear-gradient(135deg, rgba(24, 17, 40, .93), rgba(10, 10, 19, .95));
+            box-shadow: 0 14px 44px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .05),
+                        inset 0 0 32px rgba(124, 82, 190, .08);
+            backdrop-filter: blur(18px);
+        }
+        .reading-inner::before {
+            content: ""; position: absolute; top: 0; left: 15%; right: 15%; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 229, 150, .9), transparent);
+        }
+        .reading-inner::after {
+            content: "✦"; position: absolute; top: 9px; left: 50%; transform: translateX(-50%);
+            color: rgba(244, 211, 122, .55); font-size: 9px; pointer-events: none;
+        }
+        #c-name {
+            margin: 2px 0 5px; font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.16;
+            font-weight: normal; letter-spacing: .16em; color: #f8e6b0;
+            text-shadow: 0 0 22px rgba(255, 205, 92, .34);
+        }
+        #c-orient {
+            display: inline-flex; align-items: center; gap: 9px; margin: 0;
+            color: #e4bf68; font-size: .72rem; letter-spacing: .24em; text-transform: uppercase;
+        }
+        #c-orient::before, #c-orient::after { content: ""; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, rgba(228, 191, 104, .62)); }
+        #c-orient::after { transform: scaleX(-1); }
+        #c-meaning {
+            max-width: none; margin: 9px auto 0; color: #ece5f6; font-size: 1.06rem;
+            font-style: normal; letter-spacing: .09em; line-height: 1.45;
+        }
+        @media (max-height: 780px) {
+            .reading-inner { padding: 11px 24px 12px; }
+            #c-name { font-size: 2rem; margin-bottom: 3px; }
+            #c-meaning { font-size: .98rem; margin-top: 5px; }
+            #card-display, #card-display.visible { bottom: 14px; }
+        }
+
+        /* 聚焦时鼠标也能净化；快照结束由全局计时器清场 */
+        .focus-reset {
+            position: absolute; right: 46px; bottom: 36px; z-index: 5;
+            pointer-events: auto; cursor: pointer; color: #f3d987;
+            background: rgba(18, 12, 28, .74); border: 1px solid rgba(244, 211, 122, .38);
+            border-radius: 999px; padding: 11px 21px; font-family: inherit; font-size: .8rem;
+            letter-spacing: .12em; backdrop-filter: blur(12px);
+            transition: .3s ease; opacity: 0; visibility: hidden;
+        }
+        #focus-view.active .focus-reset { opacity: 1; visibility: visible; transition-delay: .3s; }
+        .focus-reset:hover { color: #1a100a; background: #f3d987; box-shadow: 0 0 28px rgba(244, 196, 92, .32); }
+        .focus-reset:disabled { opacity: .35 !important; cursor: default; }
+        .drawn-card-slot img, .log-item { transition: opacity .6s ease, transform .6s ease, filter .6s ease; }
+        .drawn-card-slot.purifying img { opacity: 0; transform: scale(.86) translateY(-6px); filter: brightness(2.4) sepia(1) blur(3px); }
+        .log-item.purifying { opacity: 0; transform: translateX(-8px); }
+        .drawn-card-slot::after {
+            content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+            box-shadow: inset 0 0 0 1px rgba(255, 214, 110, 0); transition: box-shadow .4s;
+        }
+        .drawn-card-slot.purifying::after { box-shadow: inset 0 0 24px rgba(255, 201, 82, .8); }
+
+        /* 轻提示 */
+        #toast {
+            position: fixed; top: 25px; left: 50%; transform: translate(-50%, -10px);
+            z-index: 300000; max-width: min(520px, 80vw); padding: 10px 20px; border-radius: 999px;
+            color: #f7e8bf; font-size: 12px; letter-spacing: .08em; text-align: center;
+            background: rgba(19, 13, 30, .94); border: 1px solid rgba(244, 211, 122, .32);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .45); backdrop-filter: blur(14px);
+            opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+        }
+        #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        /* 净化时保留牌面细节：由暖金泛光逐渐化为余烬，而不是突然过曝成一片白。 */
+        @keyframes holyBurn {
+            0%   { filter: brightness(1) contrast(1) saturate(1); transform: scale(1) translateY(0); opacity: 1; }
+            18%  { filter: brightness(1.16) contrast(1.04) sepia(.24) saturate(1.2) drop-shadow(0 0 22px rgba(255, 194, 92, .72)); transform: scale(1.012) translateY(-5px); opacity: 1; }
+            45%  { filter: brightness(1.04) sepia(.62) saturate(1.3) hue-rotate(-12deg) blur(.5px) drop-shadow(0 0 18px rgba(255, 159, 74, .46)); transform: scale(1.032) translateY(-22px) rotate(.5deg); opacity: .93; }
+            72%  { filter: brightness(.86) sepia(.92) saturate(1.15) blur(2.2px) drop-shadow(0 0 12px rgba(255, 136, 69, .32)); transform: scale(1.06) translateY(-58px) rotate(-1.2deg); opacity: .5; }
+            100% { filter: brightness(.34) sepia(1) blur(15px); transform: scale(1.1) translateY(-112px) rotate(1deg); opacity: 0; }
+        }
+
+        /* ============================================================
+           V7.0 · AURELIA — 四境联动、四款牌面、实体牌质感、本地曲库
+           ============================================================ */
+        html[data-scene="temple"] {
+            --gold: #ffd76a; --gold-soft: #f4dfa2; --gold-deep: #c9a24c; --cursor-color: #8bf0d0;
+            --accent-rgb: 244, 223, 162;
+            --scene-center: #281149; --scene-mid: #0c0619; --scene-edge: #020105;
+            --scene-nebula-a: rgba(106, 54, 196, .26); --scene-nebula-b: rgba(255, 202, 98, .075);
+            --scene-star: #f9e7b3; --scene-title-glow: rgba(255, 210, 95, .34);
+            --title-a: #fff4c7; --title-b: #f6d566; --title-c: #c7963d;
+            --panel-a: rgba(24, 17, 39, .93); --panel-b: rgba(8, 8, 16, .9);
+            --dock-a: rgba(29, 20, 49, .94); --dock-b: rgba(9, 9, 19, .95);
+        }
+        html[data-scene="moonforest"] {
+            --gold: #a8eed0; --gold-soft: #d7f7e8; --gold-deep: #57aa9c; --cursor-color: #d8ffab;
+            --accent-rgb: 168, 238, 208;
+            --scene-center: #123b37; --scene-mid: #07191b; --scene-edge: #010707;
+            --scene-nebula-a: rgba(26, 147, 116, .25); --scene-nebula-b: rgba(130, 203, 232, .1);
+            --scene-star: #dcfff2; --scene-title-glow: rgba(133, 242, 205, .3);
+            --title-a: #effff8; --title-b: #a5edD1; --title-c: #4a9f93;
+            --panel-a: rgba(12, 33, 31, .93); --panel-b: rgba(5, 15, 16, .91);
+            --dock-a: rgba(12, 39, 35, .95); --dock-b: rgba(4, 17, 18, .96);
+        }
+        html[data-scene="amber"] {
+            --gold: #ffc27a; --gold-soft: #ffe1b5; --gold-deep: #d67c59; --cursor-color: #ffe5a1;
+            --accent-rgb: 255, 194, 122;
+            --scene-center: #5a251b; --scene-mid: #200c14; --scene-edge: #090304;
+            --scene-nebula-a: rgba(255, 114, 70, .22); --scene-nebula-b: rgba(255, 189, 107, .1);
+            --scene-star: #fff1d0; --scene-title-glow: rgba(255, 154, 92, .32);
+            --title-a: #fff6dc; --title-b: #ffc781; --title-c: #de765d;
+            --panel-a: rgba(41, 18, 25, .93); --panel-b: rgba(14, 7, 12, .92);
+            --dock-a: rgba(48, 21, 25, .95); --dock-b: rgba(15, 8, 13, .96);
+        }
+        html[data-scene="abyss"] {
+            --gold: #8ce5ff; --gold-soft: #d7f8ff; --gold-deep: #548ecc; --cursor-color: #a7f3ff;
+            --accent-rgb: 142, 232, 255;
+            --scene-center: #0d3a55; --scene-mid: #061b2d; --scene-edge: #020810;
+            --scene-nebula-a: rgba(41, 157, 207, .24); --scene-nebula-b: rgba(129, 111, 235, .13);
+            --scene-star: #e0faff; --scene-title-glow: rgba(104, 218, 255, .32);
+            --title-a: #edffff; --title-b: #8ee8ff; --title-c: #6188db;
+            --panel-a: rgba(9, 31, 47, .93); --panel-b: rgba(4, 12, 22, .93);
+            --dock-a: rgba(9, 38, 56, .95); --dock-b: rgba(3, 12, 22, .96);
+        }
+        html[data-scene="temple"], html[data-scene="moonforest"], html[data-scene="amber"], html[data-scene="abyss"] {
+            transition: --gold .5s;
+        }
+        .deep-space {
+            background: radial-gradient(ellipse at 50% 48%, var(--scene-center, #281149) 0%, var(--scene-mid, #0c0619) 42%, var(--scene-edge, #020105) 100%) !important;
+            transition: background .8s ease;
+        }
+        .nebula-clouds {
+            background-image: radial-gradient(circle at 50% 50%, var(--scene-nebula-a) 0%, transparent 62%), radial-gradient(circle at 80% 20%, var(--scene-nebula-b) 0%, transparent 42%) !important;
+            opacity: .92; transition: opacity .8s;
+        }
+        .stars-layer {
+            background-image: radial-gradient(var(--scene-star, #fff) 0%, rgba(255,255,255,.22) 2px, transparent 3px), radial-gradient(var(--scene-star, #fff) 0%, rgba(255,255,255,.15) 1px, transparent 2px) !important;
+            opacity: .44;
+        }
+        #start-screen { background-color: var(--scene-edge) !important; background-image: radial-gradient(circle at center, var(--scene-mid) 0%, var(--scene-edge) 72%) !important; transition: opacity 1.5s, visibility 1.5s, background-color .8s; }
+        .main-title {
+            background: linear-gradient(180deg, var(--title-a) 0%, var(--title-b) 48%, var(--title-c) 100%) !important;
+            -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+            filter: drop-shadow(0 0 22px var(--scene-title-glow));
+        }
+        .music-panel { background: linear-gradient(150deg, var(--panel-a), var(--panel-b)) !important; border-color: rgba(var(--accent-rgb), .25); }
+        .panel-header, .panel-title { color: var(--gold-soft) !important; }
+        .badge { color: var(--gold) !important; border-color: var(--gold) !important; background: rgba(var(--accent-rgb), .055) !important; }
+        .guide-list b { color: var(--gold-soft) !important; }
+        .guide-icon { color: var(--gold) !important; }
+        .spread-trigger { color: var(--gold-soft) !important; }
+        .ctrl-btn:hover:not(:disabled), .test-btn:hover { border-color: var(--gold) !important; color: var(--gold-soft) !important; }
+        .ctrl-btn.reset-btn { color: var(--gold-soft) !important; border-color: rgba(var(--accent-rgb), .34) !important; background: linear-gradient(135deg, rgba(var(--accent-rgb), .11), rgba(110, 78, 165, .08)) !important; }
+        .ctrl-btn.reset-btn:hover:not(:disabled) { color: var(--title-a) !important; border-color: var(--gold) !important; box-shadow: 0 0 20px rgba(var(--accent-rgb), .18); }
+        .outer-rune { border-color: rgba(var(--accent-rgb), .17) !important; }
+        .middle-orbit { border-color: rgba(var(--accent-rgb), .11) !important; border-top-color: rgba(var(--accent-rgb), .48) !important; }
+        .inner-star, .inner-star::before { border-color: rgba(var(--accent-rgb), .2) !important; }
+        .core-light { background: radial-gradient(circle, rgba(var(--accent-rgb), .14) 0%, transparent 70%) !important; }
+        .reading-inner { border-color: rgba(var(--accent-rgb), .3) !important; background: linear-gradient(135deg, var(--dock-a), var(--dock-b)) !important; }
+        .reading-inner::before { background: linear-gradient(90deg, transparent, var(--gold), transparent) !important; }
+        .reading-inner::after { color: var(--gold) !important; opacity: .6; }
+        #c-name { color: var(--gold-soft) !important; text-shadow: 0 0 22px rgba(var(--accent-rgb), .32) !important; }
+        #c-orient { color: var(--gold) !important; }
+        #c-orient::before, #c-orient::after { background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .62)) !important; }
+        #toast { color: var(--gold-soft) !important; border-color: rgba(var(--accent-rgb), .34) !important; background: var(--dock-b) !important; }
+        #toast { z-index: 480000 !important; }
+        .focus-reset { color: var(--gold-soft) !important; border-color: rgba(var(--accent-rgb), .4) !important; }
+        .focus-reset:hover { background: var(--gold) !important; color: #130b17 !important; box-shadow: 0 0 28px rgba(var(--accent-rgb), .35) !important; }
+        .focus-label { color: var(--gold-soft) !important; }
+        .gallery-title { color: var(--gold-soft) !important; }
+        .gallery-header { border-bottom-color: rgba(var(--accent-rgb), .14) !important; }
+        .gallery-header { flex-wrap: wrap; gap: 12px 18px; }
+        .gallery-title { flex: 0 0 auto; }
+        .gallery-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; flex: 1 1 auto; }
+        .gallery-filter {
+            padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), .2);
+            background: rgba(0, 0, 0, .22); color: #a89eb5; font: 10px/1.3 inherit; letter-spacing: .04em;
+            cursor: pointer; transition: .22s;
+        }
+        .gallery-filter:hover { color: var(--gold-soft); border-color: rgba(var(--accent-rgb), .5); }
+        .gallery-filter.active { color: #171020; border-color: transparent; background: linear-gradient(135deg, var(--title-a), var(--gold)); font-weight: bold; }
+        .gallery-card.filtered-out { display: none; }
+        .music-panel .vol-slider::-webkit-slider-thumb, .v7-dialog input[type=range]::-webkit-slider-thumb { background: var(--gold) !important; }
+        .music-panel .test-btn:hover { border-color: var(--gold) !important; }
+
+        /* 四款牌面风格：DOM 视图共用同一套滤镜与边框色；主牌的三维正面为逐像素合成。 */
+        html[data-card-style="aurum"] {
+            --card-filter: saturate(1.04) contrast(1.04) brightness(1.02);
+            --frame-color: #e2b965; --frame-bright: #ffe9a8; --frame-deep: #181027; --frame-glow: rgba(255, 210, 112, .34);
+        }
+        html[data-card-style="vellum"] {
+            --card-filter: sepia(.63) saturate(.78) brightness(1.04) contrast(1.03);
+            --frame-color: #c7a66b; --frame-bright: #fff0c9; --frame-deep: #51381f; --frame-glow: rgba(224, 181, 111, .28);
+        }
+        html[data-card-style="lunar"] {
+            --card-filter: sepia(.58) hue-rotate(155deg) saturate(1.12) brightness(1.04) contrast(1.09);
+            --frame-color: #b9e4f3; --frame-bright: #f0fbff; --frame-deep: #0a2135; --frame-glow: rgba(144, 222, 255, .34);
+        }
+        html[data-card-style="crimson"] {
+            --card-filter: sepia(.42) hue-rotate(-27deg) saturate(1.68) contrast(1.07) brightness(1.0);
+            --frame-color: #efa67e; --frame-bright: #ffe0c0; --frame-deep: #2b0916; --frame-glow: rgba(244, 135, 104, .34);
+        }
+        .gallery-card img, .focus-card-item img, .drawn-card-slot img, .focus-card-item.burning img {
+            filter: var(--card-filter); transition: filter .5s ease, opacity .6s ease, transform .6s ease, border-color .4s ease, box-shadow .4s ease;
+        }
+        .gallery-card img {
+            border: 3px solid var(--frame-color) !important; border-radius: 9px !important;
+            box-shadow: 0 0 0 1px var(--frame-deep), 0 0 0 4px var(--frame-color), 0 7px 20px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.2) !important;
+            background: var(--frame-deep);
+        }
+        html[data-card-style] .gallery-card:hover img { border-color: var(--frame-bright) !important; box-shadow: 0 0 0 1px var(--frame-deep), 0 0 0 4px var(--frame-color), 0 0 24px var(--frame-glow), 0 12px 25px rgba(0,0,0,.55) !important; }
+        .drawn-card-slot img { border-radius: 5px; }
+        .focus-card-item { border: 2px solid var(--frame-color) !important; box-shadow: 0 0 0 1px var(--frame-deep), 0 15px 48px rgba(0,0,0,.7), 0 0 30px var(--frame-glow) !important; background: var(--frame-deep); }
+        .focus-card-item:nth-child(2) { border-color: var(--frame-bright) !important; box-shadow: 0 0 0 1px var(--frame-deep), 0 0 52px var(--frame-glow), 0 18px 55px rgba(0,0,0,.72) !important; }
+        .focus-card-item img { border-radius: 10px; }
+        .focus-card-item.burning img { filter: var(--card-filter) brightness(1.16) sepia(.24) saturate(1.2) drop-shadow(0 0 22px rgba(255,194,92,.72)); }
+        html[data-scene="moonforest"] .hand-cursor { box-shadow: 0 0 15px var(--cursor-color), inset 0 0 10px var(--cursor-color); }
+
+        .mini-actions { display: flex; gap: 7px; margin-top: 8px; }
+        .mini-actions .ctrl-btn { margin-top: 0 !important; flex: 1 1 0; padding: 8px 4px !important; font-size: 10px !important; letter-spacing: 0 !important; white-space: nowrap; }
+        .panel-link-btn {
+            display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 7px 8px;
+            border: 1px solid rgba(var(--accent-rgb), .26); border-radius: 6px; background: rgba(var(--accent-rgb), .045);
+            color: var(--gold-soft); font: 10px/1.3 inherit; letter-spacing: .5px; cursor: pointer; pointer-events: auto; transition: .25s;
+        }
+        .panel-link-btn:hover { border-color: var(--gold); background: rgba(var(--accent-rgb), .1); color: var(--title-a); }
+        .end-session-btn {
+            margin-top: 15px; padding: 8px 21px; border: 1px solid rgba(var(--accent-rgb), .23); border-radius: 999px;
+            background: rgba(8, 8, 16, .34); color: #a79eb4; font: 11px inherit; letter-spacing: .12em; cursor: pointer; transition: .25s;
+        }
+        .end-session-btn:hover { color: var(--gold-soft); border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .07); }
+        .end-session-btn[hidden] { display: none; }
+
+        /* ---------- 通用弹窗 / 曲库 / 外观 ---------- */
+        .v7-modal { position: fixed; inset: 0; z-index: 460000; display: flex; align-items: center; justify-content: center; padding: 24px;
+            opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .32s ease, visibility .32s; }
+        .v7-modal.active { opacity: 1; visibility: visible; pointer-events: auto; }
+        .v7-modal-backdrop { position: absolute; inset: 0; background: rgba(3, 3, 9, .74); backdrop-filter: blur(13px); }
+        .v7-dialog {
+            position: relative; z-index: 1; display: flex; flex-direction: column; width: min(720px, calc(100vw - 36px));
+            max-height: calc(100vh - 40px); overflow: hidden; border-radius: 23px; color: #e9e3f4;
+            border: 1px solid rgba(var(--accent-rgb), .32);
+            background: linear-gradient(145deg, var(--dock-a), var(--dock-b) 55%, rgba(7, 7, 14, .98));
+            box-shadow: 0 28px 90px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 60px rgba(var(--accent-rgb), .07);
+            transform: translateY(15px) scale(.975); transition: transform .38s cubic-bezier(.2, .8, .2, 1);
+        }
+        .v7-modal.active .v7-dialog { transform: translateY(0) scale(1); }
+        .v7-dialog::before { content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .9; z-index: 2; }
+        .v7-dialog-head { padding: 23px 28px 13px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex: 0 0 auto; }
+        .v7-eyebrow { color: var(--gold); font: 10px/1.4 Constantia, Georgia, serif; letter-spacing: .24em; text-transform: uppercase; margin-bottom: 5px; }
+        .v7-dialog h2 { margin: 0; color: var(--gold-soft); font-size: 1.55rem; font-weight: normal; letter-spacing: .11em; }
+        .v7-dialog .sub { margin: 5px 0 0; color: #9f97ad; font-size: 11px; line-height: 1.6; letter-spacing: .04em; }
+        .v7-close { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgba(var(--accent-rgb), .24); background: rgba(0,0,0,.2); color: #bdb4ca; font-size: 20px; line-height: 1; cursor: pointer; transition: .25s; }
+        .v7-close:hover { color: var(--title-a); border-color: var(--gold); transform: rotate(90deg); }
+        .v7-dialog-body { padding: 4px 28px 25px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .35) transparent; }
+
+        /* 本地曲库 */
+        .lib-now { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border: 1px solid rgba(var(--accent-rgb), .2); border-radius: 15px; background: rgba(0,0,0,.22); }
+        .lib-cover { width: 54px; height: 54px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #1a1024; font-size: 23px; background: conic-gradient(from 20deg, var(--gold), var(--title-a), var(--gold-deep), var(--gold)); box-shadow: 0 0 24px rgba(var(--accent-rgb), .22), inset 0 0 0 6px rgba(13,10,23,.78), inset 0 0 0 7px rgba(var(--accent-rgb), .5); }
+        .lib-now.playing .lib-cover { animation: spin 9s linear infinite; }
+        .lib-cover.has-art { background-size: cover !important; background-position: center !important; color: transparent; box-shadow: 0 4px 18px rgba(0,0,0,.45), inset 0 0 0 2px rgba(var(--accent-rgb), .72), inset 0 0 0 5px rgba(8,8,17,.75); }
+        .lib-now-meta { min-width: 0; flex: 1; }
+        #lib-now-title { color: var(--gold-soft); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .03em; }
+        #lib-now-sub { margin-top: 4px; color: #938ba2; font-size: 10px; letter-spacing: .06em; }
+        .lib-progress-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #a39aad; font: 10px Consolas, monospace; }
+        .lib-progress-row input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) 0%, var(--gold) var(--fill, 0%), rgba(255,255,255,.13) var(--fill, 0%), rgba(255,255,255,.13) 100%); outline: none; cursor: pointer; }
+        .lib-progress-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px rgba(var(--accent-rgb), .5); cursor: pointer; }
+        .lib-controls { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 13px 0 12px; flex-wrap: wrap; }
+        .lib-btn { min-width: 37px; height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), .25); background: rgba(0,0,0,.18); color: #cdc5d7; font: 11px inherit; cursor: pointer; transition: .22s; }
+        .lib-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-soft); background: rgba(var(--accent-rgb), .08); }
+        .lib-btn:disabled { opacity: .34; cursor: default; }
+        .lib-btn.primary { width: 44px; height: 44px; padding: 0; font-size: 16px; color: #171020; background: linear-gradient(145deg, var(--title-a), var(--gold)); border-color: transparent; box-shadow: 0 4px 18px rgba(var(--accent-rgb), .22); }
+        .lib-btn.primary:hover:not(:disabled) { color: #171020; background: var(--title-a); transform: scale(1.05); }
+        .lib-btn.mode-on { color: var(--gold-soft); border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .1); }
+        .lib-toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 10px 0 10px; border-top: 1px solid rgba(255,255,255,.07); }
+        .lib-add { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), .4); color: #1a1024; background: linear-gradient(145deg, var(--title-a), var(--gold)); font-size: 11px; font-weight: bold; cursor: pointer; transition: .25s; }
+        .lib-add:hover { transform: translateY(-1px); box-shadow: 0 5px 18px rgba(var(--accent-rgb), .24); }
+        .lib-add input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+        .lib-clear { margin-left: auto; color: #c9a3a3 !important; border-color: rgba(220, 130, 130, .22) !important; }
+        .lib-clear.confirm { color: #ffd1c4 !important; border-color: #e69a8d !important; background: rgba(160, 55, 55, .24) !important; }
+        .lib-storage { width: 100%; color: #837b91; font-size: 9px; letter-spacing: .04em; line-height: 1.5; }
+        .lib-dropzone { margin-bottom: 8px; padding: 7px 12px; border: 1px dashed rgba(var(--accent-rgb), .22); border-radius: 9px; color: #81788e; font-size: 10px; text-align: center; letter-spacing: .06em; transition: .22s; }
+        .lib-dropzone.dragging { color: var(--gold-soft); border-color: var(--gold); background: rgba(var(--accent-rgb), .09); box-shadow: inset 0 0 18px rgba(var(--accent-rgb), .08); }
+        .lib-list { margin-top: 3px; max-height: min(290px, 36vh); overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 3px; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .35) transparent; }
+        .lib-empty { text-align: center; padding: 27px 12px 23px; color: #898196; font-size: 12px; line-height: 1.85; border: 1px dashed rgba(var(--accent-rgb), .19); border-radius: 14px; }
+        .lib-empty .big { color: var(--gold); font-size: 24px; margin-bottom: 5px; }
+        .lib-track { display: flex; align-items: center; gap: 5px; min-height: 39px; border: 1px solid transparent; border-radius: 10px; transition: .22s; }
+        .lib-track:hover { background: rgba(255,255,255,.035); }
+        .lib-track.active { border-color: rgba(var(--accent-rgb), .24); background: linear-gradient(90deg, rgba(var(--accent-rgb), .105), rgba(var(--accent-rgb), .025)); }
+        .lib-track-main { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; padding: 8px 9px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .lib-track-no { flex: 0 0 24px; color: #746d82; font: 10px Consolas, monospace; }
+        .lib-track.active .lib-track-no { color: var(--gold); }
+        .lib-track-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d7d0df; font-size: 12px; }
+        .lib-track.active .lib-track-title { color: var(--gold-soft); }
+        .lib-track-time { color: #827b90; font: 10px Consolas, monospace; white-space: nowrap; }
+        .lib-track-remove { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; color: #8f879c; background: transparent; font-size: 16px; cursor: pointer; }
+        .lib-track-remove:hover { color: #ffc0b0; background: rgba(190, 75, 70, .18); }
+        .lib-track-move { flex: 0 0 auto; width: 23px; height: 26px; padding: 0; border: 0; border-radius: 6px; color: #837b90; background: transparent; font-size: 12px; cursor: pointer; transition: .2s; }
+        .lib-track-move:hover:not(:disabled) { color: var(--gold-soft); background: rgba(var(--accent-rgb), .09); }
+        .lib-track-move:disabled { opacity: .22; cursor: default; }
+
+        /* 灵境外观 */
+        .appearance-dialog { width: min(790px, calc(100vw - 36px)); }
+        .appearance-section-title { display: flex; align-items: baseline; gap: 10px; margin: 11px 0 10px; color: var(--gold-soft); font-size: 13px; font-weight: normal; letter-spacing: .08em; }
+        .appearance-section-title span { color: #827a91; font-size: 10px; letter-spacing: .04em; font-weight: normal; }
+        .scene-grid, .deck-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .scene-grid { margin-bottom: 19px; }
+        .scene-opt, .deck-opt { position: relative; padding: 7px 7px 10px; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: rgba(0,0,0,.2); color: #cdc6d8; font: inherit; text-align: left; cursor: pointer; transition: .25s; overflow: hidden; }
+        .scene-opt:hover, .deck-opt:hover { transform: translateY(-2px); border-color: rgba(var(--accent-rgb), .45); }
+        .scene-opt[aria-pressed=true], .deck-opt[aria-pressed=true] { border-color: var(--gold); background: rgba(var(--accent-rgb), .085); box-shadow: 0 0 22px rgba(var(--accent-rgb), .13), inset 0 0 0 1px rgba(var(--accent-rgb), .14); }
+        .scene-opt[aria-pressed=true]::after, .deck-opt[aria-pressed=true]::after { content: "✦"; position: absolute; right: 9px; top: 8px; color: #fff6d7; font-size: 11px; text-shadow: 0 0 8px rgba(255,220,150,.7); }
+        .scene-swatch { display: block; height: 67px; border-radius: 9px; margin-bottom: 8px; position: relative; overflow: hidden; isolation: isolate; }
+        .scene-swatch::before { content: ""; position: absolute; inset: -20%; background: radial-gradient(circle at 65% 25%, rgba(255,255,255,.22), transparent 32%), radial-gradient(circle at 25% 75%, rgba(255,255,255,.1), transparent 38%); filter: blur(5px); }
+        .scene-swatch::after { content: "✦"; position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%) rotate(45deg); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,235,.55); border-radius: 50%; font-size: 15px; color: #fff6d7; background: rgba(7,7,15,.22); box-shadow: 0 0 16px rgba(255,255,235,.2); }
+        .sw-temple { background: radial-gradient(circle at 40% 40%, #512b82, #1d0f38 48%, #080512); }
+        .sw-moonforest { background: radial-gradient(circle at 40% 40%, #2d8d74, #103c3b 48%, #051213); }
+        .sw-amber { background: radial-gradient(circle at 40% 40%, #f1895a, #7f382c 48%, #280f14); }
+        .sw-abyss { background: radial-gradient(circle at 40% 40%, #2a98c8, #0e466c 48%, #071629); }
+        .scene-opt strong, .deck-opt strong { display: block; font-size: 12px; font-weight: normal; letter-spacing: .04em; color: inherit; padding-left: 3px; }
+        .scene-opt small, .deck-opt small { display: block; padding: 3px 3px 0; color: #8d859a; font-size: 9px; letter-spacing: .04em; }
+        .deck-opt { padding: 9px 8px 11px; }
+        .deck-swatch { display: block; position: relative; height: 105px; margin-bottom: 9px; border-radius: 7px; overflow: hidden; background: #111; }
+        .deck-swatch::before { content: ""; position: absolute; inset: 5px; border-radius: 4px; background: linear-gradient(145deg, rgba(255,212,147,.14), transparent 55%), var(--sw-bg, #151124); border: 2px solid var(--sw-frame, #e2b965); box-shadow: inset 0 0 0 2px rgba(0,0,0,.3), 0 0 0 1px #0b0812; }
+        .deck-swatch::after { content: "✦"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 54px; height: 68px; display: flex; align-items: center; justify-content: center; border-radius: 3px; border: 1px solid var(--sw-frame, #e2b965); color: var(--sw-ink, #f6dea0); font-size: 24px; background: var(--sw-bg, #151124); box-shadow: inset 0 0 16px rgba(0,0,0,.45); }
+        .deck-opt[data-style="aurum"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #3c256e, #17102c 70%); --sw-frame: #e2b965; --sw-ink: #ffe1a0; }
+        .deck-opt[data-style="vellum"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #e8d5a7, #b69766 70%); --sw-frame: #76512d; --sw-ink: #5c3d22; }
+        .deck-opt[data-style="lunar"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #276888, #0d253c 70%); --sw-frame: #c4eaf5; --sw-ink: #e8faff; }
+        .deck-opt[data-style="crimson"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #70233b, #2c0b1b 70%); --sw-frame: #efa67e; --sw-ink: #ffe0bf; }
+        .appearance-foot { margin-top: 15px; color: #898197; font-size: 10px; line-height: 1.65; letter-spacing: .03em; }
+        .comfort-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .comfort-row .lib-btn[aria-pressed="true"] { color: var(--title-a); border-color: var(--gold); background: rgba(var(--accent-rgb), .12); box-shadow: 0 0 16px rgba(var(--accent-rgb), .09); }
+        .comfort-note { color: #7f778b; font-size: 9px; letter-spacing: .03em; margin-left: 3px; }
+        html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
+            animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important;
+        }
+        html.low-power .nebula-clouds, html.low-power .stars-layer, html.low-power .magic-circle, html.low-power .magic-circle::before,
+        html.low-power .sacred-geometry .geo-ring, html.low-power .core-light, html.low-power .gallery-card { animation: none !important; }
+        @media (max-height: 720px) {
+            .v7-dialog-head { padding-top: 17px; padding-bottom: 9px; }
+            .v7-dialog-body { padding-bottom: 17px; }
+            .scene-swatch { height: 53px; } .deck-swatch { height: 89px; }
+            .lib-controls { margin: 8px 0 7px; }
+        }
+        @media (max-width: 620px) {
+            .scene-grid, .deck-grid { grid-template-columns: repeat(2, 1fr); }
+            .v7-dialog-head, .v7-dialog-body { padding-left: 18px; padding-right: 18px; }
+        }
+
+        @media (max-width: 900px) {
+            .music-panel { transform: scale(.86); transform-origin: top left; }
+            .left-panel-group { transform: scale(.86); transform-origin: top left; }
+            .right-panel-group { transform: scale(.86); transform-origin: top right; }
+            #card-display { width: min(520px, calc(100vw - 80px)); bottom: 14px; }
+            .focus-reset { right: 50%; transform: translateX(50%); bottom: 16px; }
+            .focus-tip { margin-bottom: 46px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 1. 开始界面 -->
+<div id="start-screen">
+    <!-- 🎛️ 音频控制台 -->
+    <div class="music-panel">
+        <div class="panel-header">✦ 音频控制台 / MIXER</div>
+        
+        <div class="vol-group">
+            <div class="vol-row">
+                <span>背景音乐 (BGM)</span>
+                <span id="bgm-val">40%</span>
+            </div>
+            <input type="range" class="vol-slider" id="vol-bgm" min="0" max="1" step="0.05" value="0.4" oninput="updateVolumes()">
+        </div>
+
+        <div class="vol-group">
+            <div class="vol-row">
+                <span>交互音效 (SFX)</span>
+                <span id="sfx-val">80%</span>
+                <button class="test-btn" onclick="AudioEngine.playChime()">✦ 试听</button>
+            </div>
+            <input type="range" class="vol-slider" id="vol-sfx" min="0" max="1" step="0.05" value="0.8" oninput="updateVolumes()">
+        </div>
+        
+        <div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:8px;">
+            <select id="bgm-select" onchange="changeBGM(this)" aria-label="选择环境音乐">
+                <option value="temple">✦ 星夜神殿 · 竖琴与星铃</option>
+                <option value="moon">☾ 月影回廊 · 空灵长音</option>
+                <option value="dawn">✧ 晨曦圣所 · 清亮拨弦</option>
+                <option value="library">♫ 我的曲库 · 本地音乐</option>
+                <option value="silence">○ 静夜 · 仅保留音效</option>
+            </select>
+            <button class="panel-link-btn" onclick="openAudioLibrary()">♫ 我的曲库 · 添加本地音乐</button>
+            <button class="panel-link-btn" onclick="openAppearance()">✦ 灵境外观 · 场景与牌面</button>
+            <div id="music-status">点击「开启灵视」后奏响…</div>
+            <!-- 频谱可视化 -->
+            <div id="spectrum-viz">
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+                <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="magic-circle">
+        <div class="inner-square"></div>
+    </div>
+    <div class="title-group">
+        <h1 class="main-title">塔罗 · 灵境</h1>
+        <p class="sub-title">TAROT VISION V7.1 · AURELIA</p>
+    </div>
+    
+    <button class="start-btn" id="start-btn" onclick="enterVision()">开启灵视</button>
+    <button class="end-session-btn" id="end-session-btn" onclick="endSession()" hidden>结束本次牌局</button>
+    <div class="tips">无需摄像头 · 鼠标即可抽取、翻牌与净化</div>
+    <div class="deck-view-btn" onclick="toggleGallery()">✦ 浏览全牌阵</div>
+</div>
+
+<!-- 2. 全牌画廊 -->
+<div id="deck-gallery">
+    <div class="gallery-header">
+        <div class="gallery-title">全牌鉴赏 / THE 78 ARCANA</div>
+        <div class="gallery-filters" id="gallery-filters" role="group" aria-label="按牌组筛选">
+            <button type="button" class="gallery-filter active" data-filter="all" onclick="setGalleryFilter('all')">全部 78</button>
+            <button type="button" class="gallery-filter" data-filter="major" onclick="setGalleryFilter('major')">大阿卡纳 22</button>
+            <button type="button" class="gallery-filter" data-filter="wands" onclick="setGalleryFilter('wands')">权杖 14</button>
+            <button type="button" class="gallery-filter" data-filter="cups" onclick="setGalleryFilter('cups')">圣杯 14</button>
+            <button type="button" class="gallery-filter" data-filter="swords" onclick="setGalleryFilter('swords')">宝剑 14</button>
+            <button type="button" class="gallery-filter" data-filter="pentacles" onclick="setGalleryFilter('pentacles')">星币 14</button>
+        </div>
+        <button class="close-gallery" onclick="toggleGallery()">×</button>
+    </div>
+    <div class="gallery-content" id="gallery-grid"></div>
+</div>
+
+<!-- 3. 背景系统 (完美回归) -->
+<div id="table-background">
+    <div class="deep-space"></div>
+    <div class="nebula-clouds"></div>
+    <div class="stars-layer"></div>
+    <div class="sacred-geometry">
+        <div class="geo-ring outer-rune"></div>
+        <div class="geo-ring middle-orbit"></div>
+        <div class="geo-ring inner-star"></div>
+        <div class="core-light"></div>
+    </div>
+</div>
+
+<!-- 4. 交互层 -->
+<div id="hand-cursor"></div>
+
+<div id="focus-view" onclick="closeFocusView()">
+    <div class="focus-backdrop"></div>
+    <div class="focus-cards-container" id="focus-cards-box"></div>
+    <div class="focus-tip">点击任意处关闭 · 握紧四指并保持约半秒以净化</div>
+    <button id="focus-reset" class="focus-reset" onclick="event.stopPropagation(); window.requestReset()">✦ 燃尽旧牌 · 重新抽取</button>
+</div>
+
+<div id="ui-layer">
+    <div class="left-panel-group">
+        <div id="status-box">
+            <div id="mode-tag" class="badge">灵机凝聚中…</div>
+            <button id="input-toggle" class="ctrl-btn" onclick="switchInput()">✋ 开启手势追踪（可选）</button>
+            <button id="reset-btn" class="ctrl-btn reset-btn" onclick="requestReset()" disabled title="清空牌阵与日志，重新抽取">↺ 重新洗牌</button>
+            <div class="mini-actions">
+                <button id="home-btn" class="ctrl-btn" onclick="returnHome()" title="收起牌局并返回主页（H）；摄像头停止，进度保留">⌂ 主页</button>
+                <button id="library-btn" class="ctrl-btn" onclick="openAudioLibrary()" title="本地背景音乐曲库">♫ 本地曲库</button>
+                <button id="appearance-btn" class="ctrl-btn" onclick="openAppearance()" title="抽取场景与牌面风格">✦ 灵境外观</button>
+            </div>
+        </div>
+        <div id="instruction-box">
+            <div class="panel-title">操作指南 / GUIDANCE</div>
+            <ul class="guide-list">
+                <li><span class="guide-icon">◇</span> <div><b>抽取：</b>移动鼠标，单击翻牌</div></li>
+                <li><span class="guide-icon">◆</span> <div><b>落定：</b>再双击，收入牌阵</div></li>
+                <li><span class="guide-icon">◈</span> <div><b>聚焦：</b>点「命运牌阵」展开三牌</div></li>
+                <li><span class="guide-icon">↺</span> <div><b>净化：</b>点「重新洗牌」燃尽旧牌</div></li>
+                <li><span class="guide-icon">✋</span> <div><b>手势（可选）：</b><br>悬浮、捏合翻牌，握拳落定；<br>聚焦时需<strong>捏紧四指并保持</strong>才净化</div></li>
+                <li><span class="guide-icon">☾</span> <div><b>声景：</b>左上角调音，实时生成</div></li>
+            </ul>
+        </div>
+        <div id="history-panel">
+            <div class="panel-title">启示录 / LOGS</div>
+            <div id="log-list"></div>
+        </div>
+    </div>
+
+    <div class="right-panel-group">
+        <div id="cam-container" class="hidden">
+            <video id="v-preview" autoplay muted playsinline></video>
+            <canvas id="hand-overlay" width="320" height="240" aria-hidden="true"></canvas>
+        </div>
+        <button id="cam-toggle" class="cam-toggle-btn" onclick="toggleCamera()">✦ 显示 / 隐藏画面</button>
+
+        <button id="spread-trigger" class="spread-trigger" onclick="openFocusView()" disabled title="展开三张命运牌">
+            命运牌阵 / SPREAD<span class="spread-action"></span>
+        </button>
+        <div id="drawn-cards-container">
+            <div class="drawn-card-slot" id="slot-0"><div class="slot-tag">I (现在)</div></div>
+            <div class="drawn-card-slot" id="slot-1"><div class="slot-tag">II (过去)</div></div>
+            <div class="drawn-card-slot" id="slot-2"><div class="slot-tag">III (远古)</div></div>
+        </div>
+    </div>
+
+    <div id="card-display">
+        <div class="reading-inner" role="status" aria-live="polite">
+            <div id="c-name">愚者</div>
+            <div id="c-orient">正位 / UPRIGHT</div>
+            <div id="c-meaning">自由、新开始</div>
+        </div>
+    </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- 5. 本地曲库 -->
+<div id="audio-modal" class="v7-modal" role="dialog" aria-modal="true" aria-labelledby="audio-modal-title" aria-hidden="true">
+    <div class="v7-modal-backdrop" onclick="closeAudioLibrary()"></div>
+    <div class="v7-dialog audio-dialog">
+        <div class="v7-dialog-head">
+            <div>
+                <div class="v7-eyebrow">PRIVATE SOUND LIBRARY · 只在你本机</div>
+                <h2 id="audio-modal-title">我的音乐</h2>
+                <p class="sub">添加你喜欢的本地音频作为背景音乐。文件只保存在此浏览器，不会上传；可与内置生成乐自由切换。</p>
+            </div>
+            <button class="v7-close" type="button" onclick="closeAudioLibrary()" aria-label="关闭曲库">×</button>
+        </div>
+        <div class="v7-dialog-body">
+            <div id="lib-now" class="lib-now">
+                <div class="lib-cover" id="lib-cover">♪</div>
+                <div class="lib-now-meta">
+                    <div id="lib-now-title">曲库尚未选择曲目</div>
+                    <div id="lib-now-sub">添加本地音乐后即可在此播放</div>
+                </div>
+            </div>
+            <div class="lib-progress-row">
+                <span id="lib-current">0:00</span>
+                <input type="range" id="lib-progress" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+                <span id="lib-duration">0:00</span>
+            </div>
+            <div class="lib-controls">
+                <button id="lib-prev" class="lib-btn" type="button" onclick="Playlist.previous()" title="上一首" aria-label="上一首">‹</button>
+                <button id="lib-play" class="lib-btn primary" type="button" onclick="Playlist.toggle()" title="播放 / 暂停" aria-label="播放或暂停">▶</button>
+                <button id="lib-next" class="lib-btn" type="button" onclick="Playlist.next(false)" title="下一首" aria-label="下一首">›</button>
+                <button id="lib-repeat" class="lib-btn mode-on" type="button" onclick="Playlist.cycleMode()" title="切换播放顺序">↻ 列表循环</button>
+                <button id="lib-shuffle" class="lib-btn" type="button" onclick="Playlist.toggleShuffle()" title="随机顺序">⤨ 随机</button>
+            </div>
+            <div class="lib-toolbar">
+                <label class="lib-add" for="lib-files">＋ 添加本地音乐<input id="lib-files" type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.flac,.m4a,.aac,.opus,.webm" multiple></label>
+                <button id="lib-clear" class="lib-btn lib-clear" type="button" onclick="Playlist.clearWithConfirm(this)">清空曲库</button>
+                <div id="lib-storage-note" class="lib-storage">正在检查本地存储…</div>
+            </div>
+            <div id="lib-dropzone" class="lib-dropzone">也可以把本地音频文件拖到这里添加</div>
+            <div id="lib-list" class="lib-list" aria-live="polite"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 6. 抽取场景与牌面风格 -->
+<div id="appearance-modal" class="v7-modal" role="dialog" aria-modal="true" aria-labelledby="appearance-modal-title" aria-hidden="true">
+    <div class="v7-modal-backdrop" onclick="closeAppearance()"></div>
+    <div class="v7-dialog appearance-dialog">
+        <div class="v7-dialog-head">
+            <div>
+                <div class="v7-eyebrow">TEMPLE &amp; DECK ATELIER</div>
+                <h2 id="appearance-modal-title">灵境外观</h2>
+                <p class="sub">抽取场景与牌面风格可以独立混搭。场景会联动星空、星盘、界面点缀与牌背；牌面只用本地 3D 合成重绘，不改动牌义。</p>
+            </div>
+            <button class="v7-close" type="button" onclick="closeAppearance()" aria-label="关闭外观设置">×</button>
+        </div>
+        <div class="v7-dialog-body">
+            <h3 class="appearance-section-title">抽取场景 <span>SCENE · 四境联动</span></h3>
+            <div class="scene-grid">
+                <button class="scene-opt" type="button" data-scene="temple" onclick="applyScene('temple')" aria-pressed="true"><span class="scene-swatch sw-temple"></span><strong>星夜神殿</strong><small>紫夜 · 鎏金</small></button>
+                <button class="scene-opt" type="button" data-scene="moonforest" onclick="applyScene('moonforest')" aria-pressed="false"><span class="scene-swatch sw-moonforest"></span><strong>月光森林</strong><small>墨绿 · 月银</small></button>
+                <button class="scene-opt" type="button" data-scene="amber" onclick="applyScene('amber')" aria-pressed="false"><span class="scene-swatch sw-amber"></span><strong>琥珀黄昏</strong><small>暖橙 · 玫瑰金</small></button>
+                <button class="scene-opt" type="button" data-scene="abyss" onclick="applyScene('abyss')" aria-pressed="false"><span class="scene-swatch sw-abyss"></span><strong>深海圣所</strong><small>靛蓝 · 珠光</small></button>
+            </div>
+            <h3 class="appearance-section-title">牌面风格 <span>DECK · 同一套 78 张名画，四种装帧</span></h3>
+            <div class="deck-grid">
+                <button class="deck-opt" type="button" data-style="aurum" onclick="applyCardStyle('aurum')" aria-pressed="true"><span class="deck-swatch"></span><strong>星夜鎏金</strong><small>午夜蓝丝绒 · 暖金描边</small></button>
+                <button class="deck-opt" type="button" data-style="vellum" onclick="applyCardStyle('vellum')" aria-pressed="false"><span class="deck-swatch"></span><strong>羊皮古籍</strong><small>暖褐羊皮纸 · 古铜墨线</small></button>
+                <button class="deck-opt" type="button" data-style="lunar" onclick="applyCardStyle('lunar')" aria-pressed="false"><span class="deck-swatch"></span><strong>月银水晶</strong><small>冷蓝月辉 · 珠光银边</small></button>
+                <button class="deck-opt" type="button" data-style="crimson" onclick="applyCardStyle('crimson')" aria-pressed="false"><span class="deck-swatch"></span><strong>绯红秘仪</strong><small>酒红丝绒 · 玫瑰金边</small></button>
+            </div>
+            <h3 class="appearance-section-title" style="margin-top:17px">体验偏好 <span>COMFORT · 低配设备 / 减少动态效果</span></h3>
+            <div class="comfort-row">
+                <button id="pref-lowpower" class="lib-btn" type="button" onclick="togglePerformanceMode()" aria-pressed="false">◐ 省电性能模式：关</button>
+                <button id="pref-motion" class="lib-btn" type="button" onclick="toggleReducedMotion()" aria-pressed="false">◌ 减少动态效果：关</button>
+                <span class="comfort-note">选择会立即生效并保存在此浏览器</span>
+            </div>
+            <div class="appearance-foot">✦ 选择会立即应用并在此浏览器记住。牌面装帧由运行时 Canvas 逐张合成，不增加图片素材；断网时的星象兜底牌也会跟随当前风格。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Three.js r160 (MIT, Copyright three.js authors). Embedded so the core works without a CDN. -->
+<script>
+/*__THREE_INLINE__*/
+</script>
+<script type="module">
+/*__APP_INLINE__*/
+</script>
+</body>
+</html>

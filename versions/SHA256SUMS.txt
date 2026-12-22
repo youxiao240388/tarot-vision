@@ -1,3 +1,4 @@
 af5d85db00dd16a44ec1e85cbdb0cc01f29bee654ca2b1999dbf07ddeb565353  v5.1-clean-divine.html
 0f0c383b55be50a3a3c9e57f5ad70a6c3a194c1fa12e57130bcac74550e3e290  v6.0-aurum.html
 039a45f42b973027d58213ef5dcbb7436db1cdd0983893cd7bf7f4fea6eb0a43  v7.0-aurelia.html
+9857cc80da84e22a4275ccc9d594f53c76b56d00742c2266ae8a6deb97434ffb  v7.1-aurelia.html

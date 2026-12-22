@@ -1,0 +1,25 @@
+{
+  "name": "tarot-vision",
+  "version": "7.1.0",
+  "displayVersion": "7.1",
+  "private": true,
+  "type": "module",
+  "description": "塔罗·灵境 — 单文件离线优先塔罗应用（V7.1 AURELIA）",
+  "codename": "AURELIA",
+  "channel": "stable",
+  "releaseTag": "v7.1",
+  "releaseAsset": "versions/v7.1-aurelia.html",
+  "releaseTitle": "V7.1 AURELIA · 返回主页、曲库标签与工程化发布",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "test": "node --test tests/static.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "verify": "npm run build:check && npm test",
+    "release:check": "node scripts/release-check.mjs"
+  }
+}

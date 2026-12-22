@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>塔罗·灵境 | Tarot Vision V7.0 (Aurelia)</title>
+    <title>塔罗·灵境 | Tarot Vision V7.1 (Aurelia)</title>
     
     <style>
         :root { 
@@ -221,6 +221,7 @@
         .right-panel-group { position: absolute; top: 25px; right: 10px; width: 160px; display: flex; flex-direction: column; gap: 15px; align-items: flex-end; }
         #cam-container { position: relative; width: 160px; height: 120px; transition: 0.5s; transform-origin: top right; }
         #v-preview { width: 100%; height: 100%; border-radius: 8px; border: 1px solid var(--border-glow); transform: scaleX(-1); object-fit: cover; background: #000; opacity: 0.8; transition: 0.5s; }
+        #hand-overlay { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; transform: scaleX(-1); pointer-events: none; z-index: 2; filter: drop-shadow(0 0 4px rgba(0,0,0,.65)); }
         #cam-container.hidden { height: 10px; width: 40px; opacity: 0.5; margin-bottom: 10px; }
         #cam-container.hidden #v-preview { opacity: 0; }
         .cam-toggle-btn { pointer-events: auto; width: 100%; background: transparent; border: 1px solid #333; color: #666; font-size: 10px; cursor: pointer; padding: 4px 0; border-radius: 4px; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
@@ -473,6 +474,17 @@
         .focus-label { color: var(--gold-soft) !important; }
         .gallery-title { color: var(--gold-soft) !important; }
         .gallery-header { border-bottom-color: rgba(var(--accent-rgb), .14) !important; }
+        .gallery-header { flex-wrap: wrap; gap: 12px 18px; }
+        .gallery-title { flex: 0 0 auto; }
+        .gallery-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; flex: 1 1 auto; }
+        .gallery-filter {
+            padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), .2);
+            background: rgba(0, 0, 0, .22); color: #a89eb5; font: 10px/1.3 inherit; letter-spacing: .04em;
+            cursor: pointer; transition: .22s;
+        }
+        .gallery-filter:hover { color: var(--gold-soft); border-color: rgba(var(--accent-rgb), .5); }
+        .gallery-filter.active { color: #171020; border-color: transparent; background: linear-gradient(135deg, var(--title-a), var(--gold)); font-weight: bold; }
+        .gallery-card.filtered-out { display: none; }
         .music-panel .vol-slider::-webkit-slider-thumb, .v7-dialog input[type=range]::-webkit-slider-thumb { background: var(--gold) !important; }
         .music-panel .test-btn:hover { border-color: var(--gold) !important; }
 
@@ -517,6 +529,12 @@
             color: var(--gold-soft); font: 10px/1.3 inherit; letter-spacing: .5px; cursor: pointer; pointer-events: auto; transition: .25s;
         }
         .panel-link-btn:hover { border-color: var(--gold); background: rgba(var(--accent-rgb), .1); color: var(--title-a); }
+        .end-session-btn {
+            margin-top: 15px; padding: 8px 21px; border: 1px solid rgba(var(--accent-rgb), .23); border-radius: 999px;
+            background: rgba(8, 8, 16, .34); color: #a79eb4; font: 11px inherit; letter-spacing: .12em; cursor: pointer; transition: .25s;
+        }
+        .end-session-btn:hover { color: var(--gold-soft); border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .07); }
+        .end-session-btn[hidden] { display: none; }
 
         /* ---------- 通用弹窗 / 曲库 / 外观 ---------- */
         .v7-modal { position: fixed; inset: 0; z-index: 460000; display: flex; align-items: center; justify-content: center; padding: 24px;
@@ -545,6 +563,7 @@
         .lib-now { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border: 1px solid rgba(var(--accent-rgb), .2); border-radius: 15px; background: rgba(0,0,0,.22); }
         .lib-cover { width: 54px; height: 54px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #1a1024; font-size: 23px; background: conic-gradient(from 20deg, var(--gold), var(--title-a), var(--gold-deep), var(--gold)); box-shadow: 0 0 24px rgba(var(--accent-rgb), .22), inset 0 0 0 6px rgba(13,10,23,.78), inset 0 0 0 7px rgba(var(--accent-rgb), .5); }
         .lib-now.playing .lib-cover { animation: spin 9s linear infinite; }
+        .lib-cover.has-art { background-size: cover !important; background-position: center !important; color: transparent; box-shadow: 0 4px 18px rgba(0,0,0,.45), inset 0 0 0 2px rgba(var(--accent-rgb), .72), inset 0 0 0 5px rgba(8,8,17,.75); }
         .lib-now-meta { min-width: 0; flex: 1; }
         #lib-now-title { color: var(--gold-soft); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .03em; }
         #lib-now-sub { margin-top: 4px; color: #938ba2; font-size: 10px; letter-spacing: .06em; }
@@ -565,6 +584,8 @@
         .lib-clear { margin-left: auto; color: #c9a3a3 !important; border-color: rgba(220, 130, 130, .22) !important; }
         .lib-clear.confirm { color: #ffd1c4 !important; border-color: #e69a8d !important; background: rgba(160, 55, 55, .24) !important; }
         .lib-storage { width: 100%; color: #837b91; font-size: 9px; letter-spacing: .04em; line-height: 1.5; }
+        .lib-dropzone { margin-bottom: 8px; padding: 7px 12px; border: 1px dashed rgba(var(--accent-rgb), .22); border-radius: 9px; color: #81788e; font-size: 10px; text-align: center; letter-spacing: .06em; transition: .22s; }
+        .lib-dropzone.dragging { color: var(--gold-soft); border-color: var(--gold); background: rgba(var(--accent-rgb), .09); box-shadow: inset 0 0 18px rgba(var(--accent-rgb), .08); }
         .lib-list { margin-top: 3px; max-height: min(290px, 36vh); overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 3px; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .35) transparent; }
         .lib-empty { text-align: center; padding: 27px 12px 23px; color: #898196; font-size: 12px; line-height: 1.85; border: 1px dashed rgba(var(--accent-rgb), .19); border-radius: 14px; }
         .lib-empty .big { color: var(--gold); font-size: 24px; margin-bottom: 5px; }
@@ -579,6 +600,9 @@
         .lib-track-time { color: #827b90; font: 10px Consolas, monospace; white-space: nowrap; }
         .lib-track-remove { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; color: #8f879c; background: transparent; font-size: 16px; cursor: pointer; }
         .lib-track-remove:hover { color: #ffc0b0; background: rgba(190, 75, 70, .18); }
+        .lib-track-move { flex: 0 0 auto; width: 23px; height: 26px; padding: 0; border: 0; border-radius: 6px; color: #837b90; background: transparent; font-size: 12px; cursor: pointer; transition: .2s; }
+        .lib-track-move:hover:not(:disabled) { color: var(--gold-soft); background: rgba(var(--accent-rgb), .09); }
+        .lib-track-move:disabled { opacity: .22; cursor: default; }
 
         /* 灵境外观 */
         .appearance-dialog { width: min(790px, calc(100vw - 36px)); }
@@ -608,6 +632,14 @@
         .deck-opt[data-style="lunar"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #276888, #0d253c 70%); --sw-frame: #c4eaf5; --sw-ink: #e8faff; }
         .deck-opt[data-style="crimson"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 38%, #70233b, #2c0b1b 70%); --sw-frame: #efa67e; --sw-ink: #ffe0bf; }
         .appearance-foot { margin-top: 15px; color: #898197; font-size: 10px; line-height: 1.65; letter-spacing: .03em; }
+        .comfort-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .comfort-row .lib-btn[aria-pressed="true"] { color: var(--title-a); border-color: var(--gold); background: rgba(var(--accent-rgb), .12); box-shadow: 0 0 16px rgba(var(--accent-rgb), .09); }
+        .comfort-note { color: #7f778b; font-size: 9px; letter-spacing: .03em; margin-left: 3px; }
+        html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
+            animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important;
+        }
+        html.low-power .nebula-clouds, html.low-power .stars-layer, html.low-power .magic-circle, html.low-power .magic-circle::before,
+        html.low-power .sacred-geometry .geo-ring, html.low-power .core-light, html.low-power .gallery-card { animation: none !important; }
         @media (max-height: 720px) {
             .v7-dialog-head { padding-top: 17px; padding-bottom: 9px; }
             .v7-dialog-body { padding-bottom: 17px; }
@@ -679,10 +711,11 @@
     </div>
     <div class="title-group">
         <h1 class="main-title">塔罗 · 灵境</h1>
-        <p class="sub-title">TAROT VISION V7.0 · AURELIA</p>
+        <p class="sub-title">TAROT VISION V7.1 · AURELIA</p>
     </div>
     
-    <button class="start-btn" onclick="enterVision()">开启灵视</button>
+    <button class="start-btn" id="start-btn" onclick="enterVision()">开启灵视</button>
+    <button class="end-session-btn" id="end-session-btn" onclick="endSession()" hidden>结束本次牌局</button>
     <div class="tips">无需摄像头 · 鼠标即可抽取、翻牌与净化</div>
     <div class="deck-view-btn" onclick="toggleGallery()">✦ 浏览全牌阵</div>
 </div>
@@ -691,6 +724,14 @@
 <div id="deck-gallery">
     <div class="gallery-header">
         <div class="gallery-title">全牌鉴赏 / THE 78 ARCANA</div>
+        <div class="gallery-filters" id="gallery-filters" role="group" aria-label="按牌组筛选">
+            <button type="button" class="gallery-filter active" data-filter="all" onclick="setGalleryFilter('all')">全部 78</button>
+            <button type="button" class="gallery-filter" data-filter="major" onclick="setGalleryFilter('major')">大阿卡纳 22</button>
+            <button type="button" class="gallery-filter" data-filter="wands" onclick="setGalleryFilter('wands')">权杖 14</button>
+            <button type="button" class="gallery-filter" data-filter="cups" onclick="setGalleryFilter('cups')">圣杯 14</button>
+            <button type="button" class="gallery-filter" data-filter="swords" onclick="setGalleryFilter('swords')">宝剑 14</button>
+            <button type="button" class="gallery-filter" data-filter="pentacles" onclick="setGalleryFilter('pentacles')">星币 14</button>
+        </div>
         <button class="close-gallery" onclick="toggleGallery()">×</button>
     </div>
     <div class="gallery-content" id="gallery-grid"></div>
@@ -726,6 +767,7 @@
             <button id="input-toggle" class="ctrl-btn" onclick="switchInput()">✋ 开启手势追踪（可选）</button>
             <button id="reset-btn" class="ctrl-btn reset-btn" onclick="requestReset()" disabled title="清空牌阵与日志，重新抽取">↺ 重新洗牌</button>
             <div class="mini-actions">
+                <button id="home-btn" class="ctrl-btn" onclick="returnHome()" title="收起牌局并返回主页（H）；摄像头停止，进度保留">⌂ 主页</button>
                 <button id="library-btn" class="ctrl-btn" onclick="openAudioLibrary()" title="本地背景音乐曲库">♫ 本地曲库</button>
                 <button id="appearance-btn" class="ctrl-btn" onclick="openAppearance()" title="抽取场景与牌面风格">✦ 灵境外观</button>
             </div>
@@ -750,6 +792,7 @@
     <div class="right-panel-group">
         <div id="cam-container" class="hidden">
             <video id="v-preview" autoplay muted playsinline></video>
+            <canvas id="hand-overlay" width="320" height="240" aria-hidden="true"></canvas>
         </div>
         <button id="cam-toggle" class="cam-toggle-btn" onclick="toggleCamera()">✦ 显示 / 隐藏画面</button>
 
@@ -787,7 +830,7 @@
         </div>
         <div class="v7-dialog-body">
             <div id="lib-now" class="lib-now">
-                <div class="lib-cover">♪</div>
+                <div class="lib-cover" id="lib-cover">♪</div>
                 <div class="lib-now-meta">
                     <div id="lib-now-title">曲库尚未选择曲目</div>
                     <div id="lib-now-sub">添加本地音乐后即可在此播放</div>
@@ -810,6 +853,7 @@
                 <button id="lib-clear" class="lib-btn lib-clear" type="button" onclick="Playlist.clearWithConfirm(this)">清空曲库</button>
                 <div id="lib-storage-note" class="lib-storage">正在检查本地存储…</div>
             </div>
+            <div id="lib-dropzone" class="lib-dropzone">也可以把本地音频文件拖到这里添加</div>
             <div id="lib-list" class="lib-list" aria-live="polite"></div>
         </div>
     </div>
@@ -841,6 +885,12 @@
                 <button class="deck-opt" type="button" data-style="vellum" onclick="applyCardStyle('vellum')" aria-pressed="false"><span class="deck-swatch"></span><strong>羊皮古籍</strong><small>暖褐羊皮纸 · 古铜墨线</small></button>
                 <button class="deck-opt" type="button" data-style="lunar" onclick="applyCardStyle('lunar')" aria-pressed="false"><span class="deck-swatch"></span><strong>月银水晶</strong><small>冷蓝月辉 · 珠光银边</small></button>
                 <button class="deck-opt" type="button" data-style="crimson" onclick="applyCardStyle('crimson')" aria-pressed="false"><span class="deck-swatch"></span><strong>绯红秘仪</strong><small>酒红丝绒 · 玫瑰金边</small></button>
+            </div>
+            <h3 class="appearance-section-title" style="margin-top:17px">体验偏好 <span>COMFORT · 低配设备 / 减少动态效果</span></h3>
+            <div class="comfort-row">
+                <button id="pref-lowpower" class="lib-btn" type="button" onclick="togglePerformanceMode()" aria-pressed="false">◐ 省电性能模式：关</button>
+                <button id="pref-motion" class="lib-btn" type="button" onclick="toggleReducedMotion()" aria-pressed="false">◌ 减少动态效果：关</button>
+                <span class="comfort-note">选择会立即生效并保存在此浏览器</span>
             </div>
             <div class="appearance-foot">✦ 选择会立即应用并在此浏览器记住。牌面装帧由运行时 Canvas 逐张合成，不增加图片素材；断网时的星象兜底牌也会跟随当前风格。</div>
         </div>
@@ -933,6 +983,8 @@ function writeVisualSetting(key, value) {
 }
 let currentScene = readVisualSetting('tarotVision.scene', 'temple', Object.keys(SCENE_THEMES));
 let currentCardStyle = readVisualSetting('tarotVision.cardStyle', 'aurum', Object.keys(CARD_STYLE_DEFS));
+let lowPowerMode = readVisualSetting('tarotVision.lowPower', '0', ['0', '1']) === '1';
+let reducedMotion = readVisualSetting('tarotVision.reducedMotion', '0', ['0', '1']) === '1';
 
 /* =====================================================================
    一、声景引擎 · 全部由 Web Audio 实时合成
@@ -1404,6 +1456,8 @@ window.updateVolumes = () => {
 
 window.changeBGM = (selectEl) => {
     const mode = selectEl.value;
+    sessionPaused = false;
+    writeVisualSetting('tarotVision.bgmMode', mode);
     AudioEngine.init();
     AudioEngine.setVolumes($('vol-bgm').value, $('vol-sfx').value);
     activateBgmMode(mode);
@@ -1450,10 +1504,78 @@ function probeAudioBlob(blob) {
     });
 }
 
+/* ---------- V7.1 · ID3v2.3/2.4 元数据（标题、歌手、专辑、内嵌封面），纯本地读取 ---------- */
+async function readAudioMetadata(file) {
+    const fallback = (file.name || '未命名曲目').replace(/\.[^.]+$/, '') || '未命名曲目';
+    const meta = { title: fallback, artist: '', album: '', cover: null };
+    try {
+        const isMp3 = /\.mp3$/i.test(file.name || '') || /mpeg|mp3/i.test(file.type || '');
+        if (!isMp3) return meta;
+        const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+        if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return meta; // "ID3"
+        const major = head[3];
+        if (major !== 3 && major !== 4) return meta;
+        const synchsafe = (a, b, c, d) => ((a & 0x7f) << 21) | ((b & 0x7f) << 14) | ((c & 0x7f) << 7) | (d & 0x7f);
+        const tagSize = synchsafe(head[6], head[7], head[8], head[9]);
+        const total = Math.min(tagSize + 10, 12 * 1024 * 1024);
+        const bytes = new Uint8Array(await file.slice(10, total).arrayBuffer());
+        const dec = (encoding, arr) => {
+            try {
+                if (encoding === 0) return new TextDecoder('iso-8859-1').decode(arr).replace(/\0+$/g, '').trim();
+                if (encoding === 1) return new TextDecoder('utf-16').decode(arr).replace(/\0+$/g, '').trim();
+                if (encoding === 2) return new TextDecoder('utf-16be').decode(arr).replace(/\0+$/g, '').trim();
+                if (encoding === 3) return new TextDecoder('utf-8').decode(arr).replace(/\0+$/g, '').trim();
+            } catch (_) {}
+            return '';
+        };
+        let p = 0;
+        while (p + 10 <= bytes.length) {
+            const id = String.fromCharCode(bytes[p], bytes[p + 1], bytes[p + 2], bytes[p + 3]);
+            if (!/^[A-Z0-9]{4}$/.test(id)) break;
+            let size;
+            if (major === 4) size = synchsafe(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+            else size = ((bytes[p + 4] << 24) | (bytes[p + 5] << 16) | (bytes[p + 6] << 8) | bytes[p + 7]) >>> 0;
+            if (size <= 0 || p + 10 + size > bytes.length) break;
+            const data = bytes.subarray(p + 10, p + 10 + size);
+            if (id === 'TIT2' || id === 'TPE1' || id === 'TALB') {
+                const value = dec(data[0], data.subarray(1));
+                if (value) { if (id === 'TIT2') meta.title = value; else if (id === 'TPE1') meta.artist = value; else meta.album = value; }
+            } else if (id === 'APIC' && data.length > 12) {
+                try {
+                    const encoding = data[0];
+                    let q = 1;
+                    while (q < data.length && data[q] !== 0) q++;
+                    const mime = new TextDecoder('iso-8859-1').decode(data.subarray(1, q)).trim();
+                    q++; // NUL after MIME
+                    if (q < data.length) {
+                        q++; // picture type
+                        const wide = encoding === 1 || encoding === 2;
+                        if (wide) {
+                            while (q + 1 < data.length && !(data[q] === 0 && data[q + 1] === 0)) q += 2;
+                            q += 2;
+                        } else {
+                            while (q < data.length && data[q] !== 0) q++;
+                            q++;
+                        }
+                        const image = data.subarray(q);
+                        if (image.length > 100) {
+                            const coverType = /png/i.test(mime) ? 'image/png' : 'image/jpeg';
+                            meta.cover = new Blob([image.slice()], { type: coverType });
+                        }
+                    }
+                } catch (_) {}
+            }
+            p += 10 + size;
+        }
+    } catch (_) { /* metadata is optional */ }
+    return meta;
+}
+
 const Playlist = {
     db: null, storageAvailable: false, ready: false, _restorePromise: null,
     tracks: [], currentId: null, playing: false, repeat: 'all', shuffle: false,
-    objectUrl: '', _resumeAfterHidden: false, _confirmTimer: null, _uiBound: false,
+    objectUrl: '', _resumeAfterHidden: false, _resumeAfterHome: false, _confirmTimer: null, _uiBound: false,
+    _coverObjectUrl: '', _coverTrackId: '', _restorePendingId: '', _restorePendingTime: 0, _lastStateSave: 0,
 
     async ensureReady() {
         if (this.ready) return;
@@ -1501,8 +1623,34 @@ const Playlist = {
         }
         this.ready = true;
         if (!this.tracks.some(t => t.id === this.currentId)) this.currentId = this.tracks[0] ? this.tracks[0].id : null;
+        try {
+            const saved = JSON.parse(localStorage.getItem('tarotVision.playlistState') || 'null');
+            if (saved && this.tracks.some(t => t.id === saved.currentId)) {
+                this.currentId = saved.currentId;
+                this.repeat = saved.repeat === 'one' ? 'one' : 'all';
+                this.shuffle = !!saved.shuffle;
+                this._restorePendingId = saved.currentId;
+                this._restorePendingTime = clamp(Number(saved.currentTime) || 0, 0, Math.max(0, (Number(saved.duration) || 1e9) - 0.2));
+            }
+        } catch (_) {}
         this.render();
         this.updateStorageNote();
+    },
+
+    saveState(force = false) {
+        if (!this.ready) return;
+        const now = Date.now();
+        if (!force && now - this._lastStateSave < 900) return;
+        this._lastStateSave = now;
+        try {
+            const audio = AudioEngine.customAudio;
+            if (!this.currentId) { localStorage.removeItem('tarotVision.playlistState'); return; }
+            const tr = this.currentTrack();
+            localStorage.setItem('tarotVision.playlistState', JSON.stringify({
+                currentId: this.currentId, currentTime: audio ? (Number(audio.currentTime) || 0) : 0,
+                duration: tr ? tr.duration || 0 : 0, repeat: this.repeat, shuffle: this.shuffle
+            }));
+        } catch (_) {}
     },
 
     bindUi() {
@@ -1522,6 +1670,17 @@ const Playlist = {
                 this.onTimeUpdate();
             });
         }
+        const drop = $('lib-dropzone');
+        if (drop) {
+            ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, (e) => { e.preventDefault(); e.stopPropagation(); drop.classList.add('dragging'); }));
+            ['dragleave', 'dragend'].forEach(type => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove('dragging'); }));
+            drop.addEventListener('drop', async (e) => {
+                e.preventDefault(); e.stopPropagation(); drop.classList.remove('dragging');
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) await this.addFiles(e.dataTransfer.files);
+            });
+        }
+        window.addEventListener('dragover', (e) => { if ($('audio-modal').classList.contains('active')) e.preventDefault(); });
+        window.addEventListener('drop', (e) => { if ($('audio-modal').classList.contains('active')) e.preventDefault(); });
     },
 
     currentTrack() { return this.tracks.find(t => t.id === this.currentId) || null; },
@@ -1539,9 +1698,11 @@ const Playlist = {
             if (file.size > 120 * 1024 * 1024) { rejected.push(file.name + '（超过 120 MB）'); continue; }
             const probe = await probeAudioBlob(file);
             if (!probe.ok) { rejected.push(file.name + '（浏览器无法解码）'); continue; }
+            const meta = await readAudioMetadata(file);
             const track = {
                 id: 'trk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
-                name: (file.name || '未命名曲目').replace(/\.[^.]+$/, '') || '未命名曲目',
+                name: meta.title || (file.name || '未命名曲目').replace(/\.[^.]+$/, '') || '未命名曲目',
+                artist: meta.artist || '', album: meta.album || '', cover: meta.cover || null,
                 fileName: file.name || '', size: file.size, type: file.type || 'audio/mpeg',
                 duration: probe.duration, addedAt: Date.now() + added.length, blob: file
             };
@@ -1579,19 +1740,35 @@ const Playlist = {
         AudioEngine.setVolumes($('vol-bgm').value, $('vol-sfx').value);
         AudioEngine.stopBgm();
         AudioEngine.bgmMode = 'library';
+        writeVisualSetting('tarotVision.bgmMode', 'library');
         const sel = $('bgm-select'); if (sel.value !== 'library') sel.value = 'library';
         this.currentId = track.id;
+        const resumeAt = this._restorePendingId === track.id ? this._restorePendingTime : 0;
+        this._restorePendingId = ''; this._restorePendingTime = 0;
         this._releaseObjectUrl();
         this.objectUrl = URL.createObjectURL(track.blob);
         const audio = AudioEngine.customAudio;
         audio.src = this.objectUrl;
         audio.loop = false;
+        if (resumeAt > 0) {
+            await new Promise(resolve => {
+                let done = false;
+                const applyTime = () => {
+                    if (done) return; done = true;
+                    try { audio.currentTime = Math.min(resumeAt, Math.max(0, (audio.duration || resumeAt) - 0.1)); } catch (_) {}
+                    resolve();
+                };
+                audio.addEventListener('loadedmetadata', applyTime, { once: true });
+                setTimeout(applyTime, 1400);
+            });
+        }
         try {
             if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
             await audio.play();
             this.playing = true;
             this.render();
             updateBgmStatus('library');
+            this.saveState(true);
             return true;
         } catch (err) {
             this.playing = false;
@@ -1625,6 +1802,7 @@ const Playlist = {
         } else {
             audio.pause(); this.playing = false; this.updateNow(); this.updateControls(); updateBgmStatus('library');
         }
+        this.saveState(true);
     },
 
     async next(auto = false) {
@@ -1668,6 +1846,7 @@ const Playlist = {
         const audio = AudioEngine.customAudio;
         this.playing = !!(audio && !audio.paused && !audio.ended && this.currentId);
         this.updateNow(); this.updateControls();
+        this.saveState(true);
         if (AudioEngine.bgmMode === 'library') updateBgmStatus('library');
         else if (!$('audio-modal').classList.contains('active')) updateBgmStatus($('bgm-select').value);
     },
@@ -1678,6 +1857,7 @@ const Playlist = {
         const dur = Number.isFinite(audio.duration) ? audio.duration : (this.currentTrack() ? this.currentTrack().duration : 0);
         const cur = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
         this._setProgress(dur > 0 ? cur / dur : 0, formatTime(cur), formatTime(dur));
+        this.saveState(false);
     },
     _setProgress(ratio, curText, durText) {
         const progress = $('lib-progress');
@@ -1698,13 +1878,33 @@ const Playlist = {
     cycleMode() {
         this.repeat = this.repeat === 'all' ? 'one' : 'all';
         this.updateControls();
+        this.saveState(true);
         showToast(this.repeat === 'one' ? '曲库播放顺序：单曲循环' : '曲库播放顺序：列表循环', 1900);
     },
 
     toggleShuffle() {
         this.shuffle = !this.shuffle;
         this.updateControls();
+        this.saveState(true);
         showToast(this.shuffle ? '已开启随机播放' : '已切回顺序播放', 1900);
+    },
+
+    async moveTrack(from, delta) {
+        const to = from + delta;
+        if (from < 0 || to < 0 || from >= this.tracks.length || to >= this.tracks.length) return;
+        await this.ensureReady();
+        const [moved] = this.tracks.splice(from, 1);
+        this.tracks.splice(to, 0, moved);
+        if (this.db) {
+            for (let i = 0; i < this.tracks.length; i++) {
+                this.tracks[i].addedAt = i;
+                try { await this._txDone('readwrite', store => store.put(this.tracks[i])); }
+                catch (_) { this.storageAvailable = false; }
+            }
+            this.updateStorageNote();
+        }
+        this.render();
+        this.saveState(true);
     },
 
     async removeTrack(id) {
@@ -1723,6 +1923,7 @@ const Playlist = {
         this.playing = false;
         this.currentId = this.tracks[Math.min(idx, this.tracks.length - 1)] ? this.tracks[Math.min(idx, this.tracks.length - 1)].id : null;
         this.render(); this.updateStorageNote();
+        this.saveState(true);
         if (wasCurrent && wasPlaying && wasLibrary && this.currentId) await this.playTrack(this.currentId);
         else updateBgmStatus($('bgm-select').value);
     },
@@ -1750,6 +1951,7 @@ const Playlist = {
         try { if (this.db) await this._txDone('readwrite', store => store.clear()); } catch (_) { this.storageAvailable = false; }
         this.tracks = []; this.currentId = null; this.playing = false;
         this.render(); this.updateStorageNote();
+        this.saveState(true);
         if ($('bgm-select').value === 'library') updateBgmStatus('library');
         showToast('本地曲库已清空，文件本身没有被改动。', 2700);
     },
@@ -1757,7 +1959,24 @@ const Playlist = {
     suspendForSwitch() {
         const audio = AudioEngine.customAudio;
         if (audio && !audio.paused) { try { audio.pause(); } catch (_) {} }
+        this._resumeAfterHidden = false;
+        this._resumeAfterHome = false;
         this.playing = false; this.updateNow(); this.updateControls();
+    },
+
+    pauseForHome() {
+        const audio = AudioEngine.customAudio;
+        this._resumeAfterHome = !!(this.playing && audio && !audio.paused);
+        if (this._resumeAfterHome) { try { audio.pause(); } catch (_) {} }
+    },
+
+    resumeAfterHome() {
+        const audio = AudioEngine.customAudio;
+        if (!audio || !this.currentId) { this._resumeAfterHome = false; return; }
+        if (this._resumeAfterHome) {
+            this._resumeAfterHome = false;
+            audio.play().then(() => { this.playing = true; this.render(); updateBgmStatus('library'); }).catch(() => {});
+        }
     },
 
     pauseForHidden() {
@@ -1777,17 +1996,35 @@ const Playlist = {
     },
     updateNow() {
         const tr = this.currentTrack();
-        const title = $('lib-now-title'), sub = $('lib-now-sub'), wrap = $('lib-now');
+        const title = $('lib-now-title'), sub = $('lib-now-sub'), wrap = $('lib-now'), coverEl = $('lib-cover');
         if (!title || !sub || !wrap) return;
         wrap.classList.toggle('playing', this.playing && AudioEngine.bgmMode === 'library');
         if (tr) {
             title.innerText = tr.name;
             const mode = this.playing && AudioEngine.bgmMode === 'library' ? '正在播放' : '已暂停';
-            sub.innerText = `${mode} · ${formatBytes(tr.size)} · 本地文件不会上传`;
+            const byline = [tr.artist, tr.album].filter(Boolean).join(' · ');
+            sub.innerText = `${mode}${byline ? ' · ' + byline : ''} · ${formatBytes(tr.size)} · 本地文件不会上传`;
             title.title = tr.fileName || tr.name;
+            if (tr.cover && coverEl) {
+                if (this._coverTrackId !== tr.id) {
+                    if (this._coverObjectUrl) { try { URL.revokeObjectURL(this._coverObjectUrl); } catch (_) {} }
+                    this._coverObjectUrl = URL.createObjectURL(tr.cover); this._coverTrackId = tr.id;
+                }
+                coverEl.style.backgroundImage = `url("${this._coverObjectUrl}")`;
+                coverEl.classList.add('has-art'); coverEl.innerText = '';
+            } else if (coverEl) {
+                if (this._coverObjectUrl) { try { URL.revokeObjectURL(this._coverObjectUrl); } catch (_) {} }
+                this._coverObjectUrl = ''; this._coverTrackId = '';
+                coverEl.style.backgroundImage = ''; coverEl.classList.remove('has-art'); coverEl.innerText = '♪';
+            }
         } else {
             title.innerText = '曲库尚未选择曲目'; title.title = '';
             sub.innerText = '添加本地音乐后即可在此播放';
+            if (coverEl) {
+                if (this._coverObjectUrl) { try { URL.revokeObjectURL(this._coverObjectUrl); } catch (_) {} }
+                this._coverObjectUrl = ''; this._coverTrackId = '';
+                coverEl.style.backgroundImage = ''; coverEl.classList.remove('has-art'); coverEl.innerText = '♪';
+            }
         }
     },
     updateControls() {
@@ -1815,7 +2052,7 @@ const Playlist = {
             const main = document.createElement('button');
             main.type = 'button'; main.className = 'lib-track-main'; main.title = '播放 ' + track.name;
             const no = document.createElement('span'); no.className = 'lib-track-no'; no.innerText = track.id === this.currentId && this.playing ? '▶' : String(i + 1).padStart(2, '0');
-            const title = document.createElement('span'); title.className = 'lib-track-title'; title.innerText = track.name;
+            const title = document.createElement('span'); title.className = 'lib-track-title'; title.innerText = track.artist ? `${track.name} — ${track.artist}` : track.name;
             const time = document.createElement('span'); time.className = 'lib-track-time'; time.innerText = formatTime(track.duration);
             main.append(no, title, time);
             main.addEventListener('click', () => {
@@ -1825,7 +2062,13 @@ const Playlist = {
             const remove = document.createElement('button');
             remove.type = 'button'; remove.className = 'lib-track-remove'; remove.innerText = '×'; remove.title = '从曲库移除'; remove.setAttribute('aria-label', '移除 ' + track.name);
             remove.addEventListener('click', (e) => { e.stopPropagation(); this.removeTrack(track.id); });
-            row.append(main, remove);
+            const up = document.createElement('button');
+            up.type = 'button'; up.className = 'lib-track-move'; up.innerText = '↑'; up.title = '上移'; up.disabled = i === 0;
+            up.addEventListener('click', (e) => { e.stopPropagation(); this.moveTrack(i, -1); });
+            const down = document.createElement('button');
+            down.type = 'button'; down.className = 'lib-track-move'; down.innerText = '↓'; down.title = '下移'; down.disabled = i === this.tracks.length - 1;
+            down.addEventListener('click', (e) => { e.stopPropagation(); this.moveTrack(i, 1); });
+            row.append(main, up, down, remove);
             list.appendChild(row);
         });
     },
@@ -1854,7 +2097,7 @@ function updateBgmStatus(mode) {
         if (tr) { text = (Playlist.playing && AudioEngine.bgmMode === 'library' ? '正在播放：' : '已暂停：') + tr.name; color = '#f1d58a'; }
         else { text = '我的曲库 · 等待添加本地音乐'; color = '#aaa'; }
     } else if (mode === 'silence') { text = '静夜 · 交互音效仍在'; color = '#aaa'; }
-    else if (AudioEngine.BGM_CONFIGS[mode]) { text = '正在奏响：' + AudioEngine.BGM_CONFIGS[mode].label; color = '#f1d58a'; }
+    else if (AudioEngine.BGM_CONFIGS[mode]) { text = (sessionPaused ? '已暂停（主页）：' : '正在奏响：') + AudioEngine.BGM_CONFIGS[mode].label; color = '#f1d58a'; }
     status.innerText = text; status.title = text; status.style.color = color;
 }
 
@@ -2284,6 +2527,7 @@ function populateGallery() {
     TAROT_DECK.forEach(card => {
         const cardDiv = document.createElement('div');
         cardDiv.className = 'gallery-card';
+        cardDiv.dataset.group = card.arcana === 'major' ? 'major' : card.suit;
         const img = document.createElement('img');
         img.alt = card.name + ' 塔罗牌';
         img.loading = 'lazy'; img.decoding = 'async';
@@ -2305,6 +2549,14 @@ window.toggleGallery = () => {
         gal.classList.remove('active');
     }
 };
+let galleryFilter = 'all';
+window.setGalleryFilter = (filter) => {
+    galleryFilter = ['all', 'major', 'wands', 'cups', 'swords', 'pentacles'].includes(filter) ? filter : 'all';
+    document.querySelectorAll('.gallery-filter').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === galleryFilter));
+    document.querySelectorAll('.gallery-card').forEach(card => card.classList.toggle('filtered-out', galleryFilter !== 'all' && card.dataset.group !== galleryFilter));
+    const scroller = document.querySelector('.gallery-content');
+    if (scroller) scroller.scrollTop = 0;
+};
 
 /* =====================================================================
    四、三维祭坛 · 内嵌 Three.js 渲染、程序化鎏金星夜牌背
@@ -2314,7 +2566,7 @@ const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerH
 camera.position.z = 12.6;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPowerMode ? 1 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.domElement.style.position = 'fixed';
 renderer.domElement.style.top = '0';
@@ -2550,6 +2802,8 @@ const HOLO_FRAGMENT_SHADER = `
    五、状态机 · 鼠标与手势共用同一套抽牌逻辑
    ===================================================================== */
 let isVisionStarted = false;
+let sessionPaused = false;
+let startHideTimer = null;
 let inputMode = 'MOUSE';
 let isGrabbing = false;
 let isBurning = false;
@@ -2789,7 +3043,7 @@ const emberGlowTexture = (() => {
 
 function createAshEffect(originMesh) {
     if (!originMesh) return;
-    const count = 2000;
+    const count = lowPowerMode ? 850 : 2000;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3);
     const vel = new Float32Array(count * 3);
@@ -2826,7 +3080,7 @@ function createAshEffect(originMesh) {
 }
 
 function createSacredFire() {
-    const particleCount = 1700;
+    const particleCount = lowPowerMode ? 900 : 1700;
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const colors = new Float32Array(particleCount * 3);
@@ -3155,6 +3409,24 @@ function stopCameraStream() {
     video.srcObject = null;
     $('cam-container').classList.add('hidden');
     $('cam-toggle').classList.remove('active');
+    const overlay = $('hand-overlay'); if (overlay) overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height);
+}
+
+const HAND_OVERLAY_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawHandOverlay(lm, color) {
+    const canvas = $('hand-overlay'); if (!canvas) return;
+    const ctx = canvas.getContext('2d'); const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!lm) return;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.4; ctx.strokeStyle = color || '#8bf0d0';
+    for (const [a, b] of HAND_OVERLAY_LINKS) {
+        ctx.beginPath(); ctx.moveTo(lm[a].x * w, lm[a].y * h); ctx.lineTo(lm[b].x * w, lm[b].y * h); ctx.stroke();
+    }
+    for (let i = 0; i < 21; i++) {
+        const tip = [4, 8, 12, 16, 20].includes(i);
+        ctx.beginPath(); ctx.arc(lm[i].x * w, lm[i].y * h, tip ? 4.2 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = tip ? '#fff3c4' : color || '#8bf0d0'; ctx.fill();
+    }
 }
 
 function stopGestureMode(message) {
@@ -3200,6 +3472,7 @@ function onHandResults(results) {
         handPresent = false;
         handGestures = { pinching: false, fist: false };
         firmFistHold.start = 0; firmFistHold.frames = 0;
+        drawHandOverlay(null);
         lastHandX = 0.5;
         if (!isBurning) setModeTag('灵境：寻印中…');
         updateCursorVisual(0, 0, false, 'Hover');
@@ -3214,6 +3487,7 @@ function onHandResults(results) {
     const isPinching = Math.hypot(lm[8].x - lm[4].x, lm[8].y - lm[4].y) < 0.06;
     const isFist = lm[12].y > lm[9].y && lm[20].y > lm[17].y;
     const firmFist = isFirmClenchedFist(lm);
+    drawHandOverlay(lm, firmFist ? '#ffc675' : isPinching ? '#ffe07a' : isFist ? '#ffad8f' : '#8bf0d0');
     const activeFocus = focusIsOpen();
     const now = Date.now();
     if (now - lastSwipeTime > SWIPE_COOLDOWN && !isBurning) {
@@ -3388,7 +3662,30 @@ function updateAppearanceUI() {
     document.querySelectorAll('.deck-opt').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.style === currentCardStyle)));
     const modal = $('appearance-modal');
     if (modal) modal.dataset.scene = currentScene, modal.dataset.style = currentCardStyle;
+    updateComfortUI();
 }
+
+function updateComfortUI() {
+    document.documentElement.classList.toggle('low-power', lowPowerMode);
+    document.documentElement.classList.toggle('reduced-motion', reducedMotion);
+    const lp = $('pref-lowpower'), rm = $('pref-motion');
+    if (lp) { lp.setAttribute('aria-pressed', String(lowPowerMode)); lp.innerText = '◐ 省电性能模式：' + (lowPowerMode ? '开' : '关'); }
+    if (rm) { rm.setAttribute('aria-pressed', String(reducedMotion)); rm.innerText = '◌ 减少动态效果：' + (reducedMotion ? '开' : '关'); }
+}
+
+function applyComfort({ persist = false, silent = false } = {}) {
+    if (persist) {
+        writeVisualSetting('tarotVision.lowPower', lowPowerMode ? '1' : '0');
+        writeVisualSetting('tarotVision.reducedMotion', reducedMotion ? '1' : '0');
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPowerMode ? 1 : 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    updateComfortUI();
+    if (!silent) showToast(`体验偏好已更新：省电模式${lowPowerMode ? '开' : '关'} · 减少动态效果${reducedMotion ? '开' : '关'}`, 2300);
+}
+
+window.togglePerformanceMode = () => { lowPowerMode = !lowPowerMode; applyComfort({ persist: true }); };
+window.toggleReducedMotion = () => { reducedMotion = !reducedMotion; applyComfort({ persist: true }); };
 
 function applyScene(id, { persist = true, silent = false, skipBack = false } = {}) {
     if (!SCENE_THEMES[id]) return;
@@ -3437,25 +3734,85 @@ window.applyCardStyle = applyCardStyle;
    ===================================================================== */
 window.enterVision = () => {
     if (isVisionStarted) return;
+    const wasPaused = sessionPaused;
+    sessionPaused = false;
     const ctx = AudioEngine.init();
     AudioEngine.setVolumes($('vol-bgm').value, $('vol-sfx').value);
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     const mode = $('bgm-select').value;
-    activateBgmMode(mode, false).catch(() => {});
+    if (wasPaused) {
+        if (mode === 'library') Playlist.resumeAfterHome();
+        else AudioEngine.resume();
+    } else {
+        activateBgmMode(mode, false).catch(() => {});
+    }
 
     isVisionStarted = true;
     inputMode = 'MOUSE';
     handTarget.set(0, 0, 0);
     pointerNx = 0.5; pointerNy = 0.5;
-    $('start-screen').classList.add('hidden');
+    const startScreen = $('start-screen');
+    clearTimeout(startHideTimer); startHideTimer = null;
+    startScreen.classList.add('hidden');
     $('ui-layer').classList.add('active');
+    $('end-session-btn').hidden = true;
+    $('start-btn').innerText = '开启灵视';
     document.body.style.cursor = 'none';
     setModeTag('鼠标模式 · 已就绪');
     updateInputToggle();
     updateActionStates();
     updateCursorVisual(pointerNx, pointerNy, true, 'Hover');
     spawnCard();
-    setTimeout(() => { $('start-screen').style.display = 'none'; }, 1500);
+    startHideTimer = setTimeout(() => { $('start-screen').style.display = 'none'; startHideTimer = null; }, 1500);
+};
+
+window.returnHome = () => {
+    if (!isVisionStarted) return;
+    if (isBurning) { showToast('牌阵正在净化，请稍候片刻再返回主页。', 2400); return; }
+    window.closeAppearance();
+    window.closeAudioLibrary();
+    if (focusIsOpen()) hideFocusView(true, true);
+    if (inputMode === 'HAND' || handLoading) stopGestureMode();
+    Playlist.pauseForHome();
+    AudioEngine.pause();
+    sessionPaused = true;
+    isVisionStarted = false;
+    $('ui-layer').classList.remove('active');
+    document.body.style.cursor = 'default';
+    updateCursorVisual(0, 0, false, 'Hover');
+    const startScreen = $('start-screen');
+    clearTimeout(startHideTimer); startHideTimer = null;
+    startScreen.style.display = 'flex';
+    void startScreen.offsetWidth;
+    startScreen.classList.remove('hidden');
+    $('start-btn').innerText = '继续灵视';
+    $('end-session-btn').hidden = false;
+    updateBgmStatus($('bgm-select').value);
+    showToast('已回到主页：摄像头与背景音乐已暂停，牌局进度已保留。', 3400);
+};
+
+window.endSession = () => {
+    if (isBurning) { showToast('牌阵正在净化，请稍候片刻。', 2200); return; }
+    window.closeAppearance();
+    window.closeAudioLibrary();
+    if (focusIsOpen()) hideFocusView(true, true);
+    clearTimeout(spawnTimer); spawnTimer = null;
+    if (burningMesh) { disposeCardMesh(burningMesh); burningMesh = null; }
+    if (cardMesh) { disposeCardMesh(cardMesh); cardMesh = null; }
+    drawnCards = [];
+    $('log-list').innerHTML = '';
+    renderSlots();
+    readingEl.classList.remove('visible');
+    isGrabbing = false;
+    firmFistHold.start = 0; firmFistHold.frames = 0;
+    if (AudioEngine.bgmMode !== 'library') AudioEngine.stopBgm();
+    Playlist.suspendForSwitch();
+    AudioEngine.pause();
+    sessionPaused = false;
+    $('start-btn').innerText = '开启灵视';
+    $('end-session-btn').hidden = true;
+    updateActionStates();
+    showToast('本次牌局已结束；下次开启将是全新的牌阵。', 2800);
 };
 
 window.addEventListener('resize', () => {
@@ -3465,6 +3822,12 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+    const typing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]');
+    if (typing) return;
+    if ((e.key === 'h' || e.key === 'H') && isVisionStarted && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if ($('appearance-modal').classList.contains('active') || $('audio-modal').classList.contains('active')) return;
+        e.preventDefault(); window.returnHome(); return;
+    }
     if (e.key !== 'Escape') return;
     if ($('appearance-modal').classList.contains('active')) { window.closeAppearance(); return; }
     if ($('audio-modal').classList.contains('active')) { window.closeAudioLibrary(); return; }
@@ -3475,17 +3838,20 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
     if (!AudioEngine.ctx) return;
     if (document.hidden) { Playlist.pauseForHidden(); AudioEngine.pause(); }
-    else { AudioEngine.resume(); Playlist.resumeAfterHidden(); }
+    else if (!sessionPaused) { AudioEngine.resume(); Playlist.resumeAfterHidden(); }
 });
 
 window.addEventListener('beforeunload', () => {
     clearTimeout(spawnTimer); clearTimeout(resetTimer); clearTimeout(toastTimer); clearTimeout(handWatchdog);
     clearTimeout(Playlist._confirmTimer);
+    try { Playlist.saveState(true); } catch (_) {}
     if (handStream) { try { handStream.getTracks().forEach(t => t.stop()); } catch (_) {} }
 });
 
 applyScene(currentScene, { persist: false, silent: true, skipBack: true });
 applyCardStyle(currentCardStyle, { persist: false, silent: true, skipRender: true });
+applyComfort({ persist: false, silent: true });
+$('bgm-select').value = readVisualSetting('tarotVision.bgmMode', 'temple', ['temple', 'moon', 'dawn', 'library', 'silence']);
 updateActionStates();
 
 function updateBurningMesh(now) {

@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install build tooling
+        run: npm ci
+      - name: Validate tag, version, manifest and archived asset
+        id: meta
+        run: node scripts/release-check.mjs --tag "${{ github.ref_name }}" --github-env
+      - name: Check deterministic build
+        run: npm run build:check
+      - name: Static and archive-integrity tests
+        run: npm test
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Browser regression (offline, headless)
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npm run test:e2e
+      - name: Prepare release diagnostics
+        run: |
+          mkdir -p release
+          cp "${{ steps.meta.outputs.asset }}" "release/tarot-vision-${{ github.ref_name }}.html"
+          cp build-manifest.json "release/build-manifest-${{ github.ref_name }}.json"
+          sha256sum "release/tarot-vision-${{ github.ref_name }}.html" | awk '{print $1}' > "release/tarot-vision-${{ github.ref_name }}.html.sha256"
+          cat "release/tarot-vision-${{ github.ref_name }}.html.sha256"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          LATEST: ${{ steps.meta.outputs.latest }}
+        run: |
+          gh release create "$TAG" release/* \
+            --verify-tag \
+            --title "$TITLE" \
+            --generate-notes \
+            --prerelease="$PRERELEASE" \
+            --latest="$LATEST"
