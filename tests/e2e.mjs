@@ -37,7 +37,7 @@ class Browser {
     const port = await new Promise((resolve, reject) => { const s = net.createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
     const logPath = path.join(artifacts, 'chrome.log'); const logHandle = await open(logPath, 'w');
     const profile = path.join(artifacts, 'profile');
-    const args = ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--disable-dev-shm-usage', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--force-color-profile=srgb', '--window-size=1440,900', 'about:blank'];
+    const args = ['--headless=new', `--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--no-sandbox', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--disable-dev-shm-usage', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--force-color-profile=srgb', '--window-size=1440,900', 'about:blank'];
     const proc = spawn(chromePath(), args, { stdio: ['ignore', logHandle.fd, logHandle.fd], windowsHide: true });
     let targets = null;
     for (let i = 0; i < 160; i++) {

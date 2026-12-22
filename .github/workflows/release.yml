@@ -32,11 +32,9 @@ jobs:
         run: npm run build:check
       - name: Static and archive-integrity tests
         run: npm test
-      - uses: browser-actions/setup-chrome@v1
-        id: chrome
       - name: Browser regression (offline, headless)
         env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CHROME_PATH: /usr/bin/google-chrome
         run: npm run test:e2e
       - name: Prepare release diagnostics
         run: |
