@@ -1,15 +1,15 @@
 {
   "name": "tarot-vision",
-  "version": "7.1.0",
-  "displayVersion": "7.1",
+  "version": "7.2.0",
+  "displayVersion": "7.2",
   "private": true,
   "type": "module",
-  "description": "塔罗·灵境 — 单文件离线优先塔罗应用（V7.1 AURELIA）",
+  "description": "塔罗·灵境 — 单文件离线优先塔罗应用（V7.2 AURELIA）",
   "codename": "AURELIA",
   "channel": "stable",
-  "releaseTag": "v7.1",
-  "releaseAsset": "versions/v7.1-aurelia.html",
-  "releaseTitle": "V7.1 AURELIA · 返回主页、曲库标签与工程化发布",
+  "releaseTag": "v7.2",
+  "releaseAsset": "versions/v7.2-aurelia.html",
+  "releaseTitle": "V7.2 AURELIA · 选项界面鼠标指针可见性修复",
   "license": "MIT",
   "engines": {
     "node": ">=20"

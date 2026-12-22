@@ -1,10 +1,17 @@
-# 🃏 塔罗·灵境 | Tarot Vision V7.1 · AURELIA
+# 🃏 塔罗·灵境 | Tarot Vision V7.2 · AURELIA
 
 一个可以双击直接打开的沉浸式塔罗牌 Web 应用：**单 HTML、内嵌 Three.js、核心离线可用、无安装、无构建负担、无服务器**。鼠标是完整玩法，摄像头手势是可选增强。
 
-> `main` 根目录的 [index.html](index.html) 是当前稳定版 **V7.1 AURELIA**。仓库原有 v5.0–v5.2 提交/标签与本轮 V5.1 → V6.0 → V7.0 → V7.1 快照全部保留，见 [版本归档](#-版本归档)。
+> `main` 根目录的 [index.html](index.html) 是当前稳定版 **V7.2 AURELIA**。仓库原有 v5.0–v5.2 提交/标签与本轮 V5.1 → V6.0 → V7.0 → V7.1 → V7.2 快照全部保留，见 [版本归档](#-版本归档)。
 
-## ✨ V7.1 更新（优化小版本）
+## 🖱️ V7.2 更新（鼠标指针修复）
+
+- **选项界面恢复系统指针**：在灵境外观、本地曲库、全牌鉴赏、鼠标模式的牌阵聚焦中，不再隐藏系统鼠标；弹窗背景、说明文字、滑杆、下拉框与按钮上都能明确看到指针位置（按钮为手型，文本/背景为默认箭头）。
+- **关闭后自动回到牌桌光环**：关闭弹窗/鉴赏/聚焦后，鼠标模式恢复绿色光环并定位到最后一次指针位置，不需要移动一下鼠标才出现。
+- **防止穿透误触**：弹窗打开期间鼠标移动、按下、双击不再驱动牌桌抽牌/翻牌；只有弹窗外的牌桌画面才显示自定义光环。
+- 修复根因：自定义光环的层级低于弹窗被遮住，而 `body { cursor: none }` 又隐藏了系统指针，导致只在有 `cursor:pointer` 的按钮附近才看得到鼠标。
+
+## ✨ V7.1 稳定版能力（优化小版本）
 
 - **返回主页 & 牌局恢复**：游戏内「⌂ 主页」或按 `H` 回到开始界面，隐藏牌局、**停止摄像头/手势推理、暂停背景音乐**，但保留牌阵、牌面与日志；点「继续灵视」原样继续。
 - **结束本次牌局**：回到主页后可显式结束，清空本次牌阵/日志，下次以全新状态开始。
@@ -74,7 +81,7 @@ npm run build:check        # 校验已提交 index 与源码一致（CI 门禁�
 npm test                   # 静态与旧快照完整性
 npm run test:e2e           # 本机 Chrome/Edge 无头端到端（可设 CHROME_PATH；E2E_SCREENSHOTS=1 留存截图）
 npm run verify             # build:check + npm test
-node scripts/release-check.mjs --tag v7.1
+node scripts/release-check.mjs --tag v7.2
 ```
 
 E2E 使用 Node 22 内置 `WebSocket` 直接讲 Chrome DevTools Protocol，不需要 Playwright/Puppeteer；浏览器内阻断外网以验证核心离线路径。GitHub Actions 的 `Release` 工作流对每个 `v*` tag 自动验证并创建 Release；带连字符的 tag（如预发布 demo）会自动标记为 prerelease。
@@ -91,7 +98,8 @@ E2E 使用 Node 22 内置 `WebSocket` 直接讲 Chrome DevTools Protocol，不�
 | V5.1 Clean & Divine（交付起点原始快照） | [v5.1-clean-divine.html](versions/v5.1-clean-divine.html) | 60,075 | `AF5D85DB…DDEB565353` | `v5.1-clean-divine` |
 | V6.0 AURUM | [v6.0-aurum.html](versions/v6.0-aurum.html) | 790,448 | `0F0C383B…C74550E3E290` | `v6.0-aurum` |
 | V7.0 AURELIA | [v7.0-aurelia.html](versions/v7.0-aurelia.html) | 869,821 | `039A45F4…F4FEA6EB0A43` | `v7.0-aurelia` |
-| **V7.1 AURELIA（当前稳定版）** | [v7.1-aurelia.html](versions/v7.1-aurelia.html) · [index.html](index.html) | 见 `build-manifest.json` | 见 `versions/SHA256SUMS.txt` | `v7.1` |
+| V7.1 AURELIA | [v7.1-aurelia.html](versions/v7.1-aurelia.html) | 892,927 | `9857cc80…ea6deb97434ffb` | `v7.1` |
+| **V7.2 AURELIA（当前稳定版）** | [v7.2-aurelia.html](versions/v7.2-aurelia.html) · [index.html](index.html) | 见 `build-manifest.json` | 见 `versions/SHA256SUMS.txt` | `v7.2` |
 
 **关于历史线：** 仓库原有 v5.0–v5.2 提交/标签保持不动（`v5.2` 仍指向旧版 `index.html` 的提交 `0df97a7`）。`v5.1-clean-divine` 是本轮 AI 改造前收到的原始 `tl3-12.html` 字节级快照，与原有 tag `v5.1` 并非同一份文件；V6/V7 从该起点继续演进。完整 64 位校验见 [versions/SHA256SUMS.txt](versions/SHA256SUMS.txt)。
 

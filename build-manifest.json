@@ -1,14 +1,14 @@
 {
   "name": "tarot-vision",
-  "version": "7.1.0",
+  "version": "7.2.0",
   "codename": "AURELIA",
   "channel": "stable",
   "output": "index.html",
-  "bytes": 892927,
-  "sha256": "9857cc80da84e22a4275ccc9d594f53c76b56d00742c2266ae8a6deb97434ffb",
+  "bytes": 894285,
+  "sha256": "543361920cf3900c9b4574c338f06651b8fe5e980abd1f1ccbed586f4dc661c5",
   "inputs": {
-    "template": "7d36e86c43a0c85f5edf1fc2658f6c28d2fc76e31abb4cc138fe52ea404679b1",
-    "app": "2e9ee8888ce0e3cff567e1d2322c907ab8d57a10af4ccf6417b8444adaeee25f",
+    "template": "178e02b240d8394d61db2391042dbc15a27a70af9696de30eded86c43fe83eaf",
+    "app": "c2ba907c74451aeb0e7cf2ae46c6c9c7270e42f61b59fbd3cf88e83003dae986",
     "three": "1d5f6beaf6d82d1563957cf3fc0ebe402df7e3445cab7e725c9a46d3e222c176"
   }
 }

@@ -20,18 +20,21 @@ test('single-file build is reproducible and manifest matches index.html', async 
   assert.deepEqual(manifest, a.manifest);
 });
 
-test('release is a single lightweight HTML with V7.1 markers', async () => {
+test('release is a single lightweight HTML with V7.2 markers', async () => {
   const html = await readFile(path.join(root, 'index.html'), 'utf8');
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '7.1.0');
+  assert.equal(pkg.version, '7.2.0');
   assert.equal(pkg.channel, 'stable');
   assert.ok(html.startsWith('<!DOCTYPE html>'));
-  assert.ok(html.includes('Tarot Vision V7.1 (Aurelia)'));
+  assert.ok(html.includes('Tarot Vision V7.2 (Aurelia)'));
   assert.ok(html.includes('returnHome'));
   assert.ok(html.includes('id="home-btn"'));
   assert.ok(html.includes('id="hand-overlay"'));
   assert.ok(html.includes('readAudioMetadata'));
   assert.ok(html.includes('gallery-filters'));
+  assert.ok(html.includes('syncCursorMode'));
+  assert.ok(html.includes('native-cursor'));
+  assert.ok(html.includes('pointerOverlayIsOpen'));
   assert.ok(!html.includes('__gestureLab'));
   assert.ok(!/<script[^>]+\bsrc=["']https?:/i.test(html), 'no render-blocking remote scripts');
   assert.ok(!html.includes('incompetech.com'), 'no remote BGM dependency');
@@ -43,7 +46,8 @@ test('archived V5.1, V6.0 and V7.0 snapshots remain byte-exact', async () => {
     'versions/v5.1-clean-divine.html': ['af5d85db00dd16a44ec1e85cbdb0cc01f29bee654ca2b1999dbf07ddeb565353', 60075],
     'versions/v6.0-aurum.html': ['0f0c383b55be50a3a3c9e57f5ad70a6c3a194c1fa12e57130bcac74550e3e290', 790448],
     'versions/v7.0-aurelia.html': ['039a45f42b973027d58213ef5dcbb7436db1cdd0983893cd7bf7f4fea6eb0a43', 869821],
-    'versions/v7.1-aurelia.html': ['9857cc80da84e22a4275ccc9d594f53c76b56d00742c2266ae8a6deb97434ffb', 892927]
+    'versions/v7.1-aurelia.html': ['9857cc80da84e22a4275ccc9d594f53c76b56d00742c2266ae8a6deb97434ffb', 892927],
+    'versions/v7.2-aurelia.html': ['543361920cf3900c9b4574c338f06651b8fe5e980abd1f1ccbed586f4dc661c5', 894285]
   };
   for (const [file, [hash, size]] of Object.entries(expected)) {
     const data = await readFile(path.join(root, file));
@@ -52,10 +56,11 @@ test('archived V5.1, V6.0 and V7.0 snapshots remain byte-exact', async () => {
   }
 });
 
-test('V7.1 release notes and snapshot checksums are present', async () => {
+test('V7.2 release notes and snapshot checksums are present', async () => {
   const sums = await readFile(path.join(root, 'versions/SHA256SUMS.txt'), 'utf8');
   assert.match(sums, /v5\.1-clean-divine\.html/);
   assert.match(sums, /v6\.0-aurum\.html/);
   assert.match(sums, /v7\.0-aurelia\.html/);
   assert.match(sums, /v7\.1-aurelia\.html/);
+  assert.match(sums, /v7\.2-aurelia\.html/);
 });

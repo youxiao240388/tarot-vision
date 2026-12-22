@@ -89,9 +89,9 @@ try {
   const gameUrl = pathToFileURL(path.join(root, 'index.html')).href;
   await browser.send('Page.navigate', { url: gameUrl });
   await browser.waitFor('document.readyState === "complete" && typeof Playlist === "object" && Playlist.ready', 12000, 'game ready');
-  console.log('V7.1 offline E2E');
+  console.log('V7.2 offline E2E');
 
-  assert.match(await browser.eval('document.title'), /V7\.1/); assert.equal(await browser.eval('Playlist.tracks.length'), 0); ok('loads as V7.1 single file; core ready with network blocked');
+  assert.match(await browser.eval('document.title'), /V7\.2/); assert.equal(await browser.eval('Playlist.tracks.length'), 0); ok('loads as V7.2 single file; core ready with network blocked');
   let p = await browser.center('.start-btn'); await browser.click(p.x, p.y); await browser.waitFor('document.getElementById("mode-tag").innerText.includes("已就绪")'); await browser.waitFor('parseFloat(getComputedStyle(document.getElementById("ui-layer")).opacity)>0.985', 4000, 'UI fade-in'); await sleep(950);
   assert.equal(await browser.eval('AudioEngine.ctx.state'), 'running'); assert.ok(parseFloat(await browser.eval('getComputedStyle(document.getElementById("ui-layer")).opacity')) > 0.98); ok('enters game, synthesized BGM running, no camera requested in default mode');
 
@@ -107,6 +107,20 @@ try {
   p = await browser.center('#start-btn'); await browser.click(p.x, p.y); await browser.waitFor('document.getElementById("ui-layer").classList.contains("active")'); await sleep(1900);
   let resumed = await browser.eval(`({audio:AudioEngine.ctx.state,logs:document.querySelectorAll('.log-item').length,drawn:document.querySelectorAll('.drawn-card-slot img').length,endHidden:document.getElementById('end-session-btn').hidden})`);
   assert.deepEqual(resumed,{audio:'running',logs:1,drawn:1,endHidden:true}); ok('继续灵视 resumes same session and restarts paused synth BGM');
+
+  // V7.2 cursor visibility: table uses the custom aura; every option overlay restores a visible native pointer.
+  await browser.move(432, 360); await sleep(250);
+  let tableCursor = await browser.eval(`({native:document.body.classList.contains('native-cursor'),body:getComputedStyle(document.body).cursor,ring:getComputedStyle(document.getElementById('hand-cursor')).opacity})`);
+  assert.equal(tableCursor.native, false); assert.equal(tableCursor.body, 'none'); assert.ok(parseFloat(tableCursor.ring) > 0.9);
+  await browser.eval('openAppearance()'); await browser.waitFor('document.getElementById("appearance-modal").classList.contains("active") && document.body.classList.contains("native-cursor")'); await sleep(250); await browser.move(520, 410); await sleep(180);
+  let optionCursor = await browser.eval(`({native:document.body.classList.contains('native-cursor'),body:getComputedStyle(document.body).cursor,ring:getComputedStyle(document.getElementById('hand-cursor')).opacity,dialog:getComputedStyle(document.querySelector('#appearance-modal .v7-dialog')).cursor,button:getComputedStyle(document.querySelector('#appearance-modal .v7-close')).cursor,text:getComputedStyle(document.querySelector('#appearance-modal .sub')).cursor})`);
+  assert.equal(optionCursor.native, true); assert.equal(optionCursor.body, 'default'); assert.ok(parseFloat(optionCursor.ring) < 0.05); assert.equal(optionCursor.dialog, 'default'); assert.equal(optionCursor.button, 'pointer'); assert.equal(optionCursor.text, 'default'); await browser.screenshot('v72-01-option-native-cursor.png'); await browser.eval('closeAppearance()'); await browser.waitFor('!document.body.classList.contains("native-cursor") && parseFloat(getComputedStyle(document.getElementById("hand-cursor")).opacity)>0.9', 3000, 'aura restored after appearance');
+  await browser.eval('openAudioLibrary()'); await browser.waitFor('document.getElementById("audio-modal").classList.contains("active") && document.body.classList.contains("native-cursor")'); await browser.move(500, 420); await sleep(180);
+  let audioCursor = await browser.eval(`({native:document.body.classList.contains('native-cursor'),body:getComputedStyle(document.body).cursor,ring:getComputedStyle(document.getElementById('hand-cursor')).opacity,dialog:getComputedStyle(document.querySelector('#audio-modal .v7-dialog')).cursor})`);
+  assert.equal(audioCursor.native, true); assert.equal(audioCursor.body, 'default'); assert.ok(parseFloat(audioCursor.ring) < 0.05); assert.equal(audioCursor.dialog, 'default'); await browser.eval('closeAudioLibrary()'); await browser.waitFor('!document.body.classList.contains("native-cursor") && parseFloat(getComputedStyle(document.getElementById("hand-cursor")).opacity)>0.9', 3000, 'aura restored after library');
+  await browser.eval('openFocusView()'); await browser.waitFor('document.getElementById("focus-view").classList.contains("active") && document.body.classList.contains("native-cursor")'); await sleep(250);
+  assert.equal(await browser.eval('getComputedStyle(document.body).cursor'), 'default'); assert.ok(parseFloat(await browser.eval('getComputedStyle(document.getElementById("hand-cursor")).opacity')) < 0.05); await browser.key('Escape', 'Escape', 27); await browser.waitFor('!document.body.classList.contains("native-cursor") && parseFloat(getComputedStyle(document.getElementById("hand-cursor")).opacity)>0.9', 3000, 'aura restored after focus');
+  assert.equal(await browser.eval('document.querySelectorAll(".log-item").length'), 1); ok('cursor V7.2: table aura visible; appearance/library/focus restore native pointer (default on body/dialog, pointer on buttons); closing each brings aura back with no accidental draw');
 
   await browser.key('h', 'KeyH', 72); await sleep(450); await browser.eval('document.getElementById("end-session-btn").click()'); await sleep(350);
   let ended = await browser.eval(`({logs:document.querySelectorAll('.log-item').length,imgs:document.querySelectorAll('.drawn-card-slot img').length,btn:document.getElementById('start-btn').textContent,endHidden:document.getElementById('end-session-btn').hidden})`);

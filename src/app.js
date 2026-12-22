@@ -2370,13 +2370,28 @@ function isUiTarget(target) {
 }
 function focusIsOpen() { return $('focus-view').classList.contains('active'); }
 function galleryIsOpen() { return $('deck-gallery').classList.contains('active'); }
+function modalIsOpen() { return !!document.querySelector('.v7-modal.active'); }
+function pointerOverlayIsOpen() { return focusIsOpen() || galleryIsOpen() || modalIsOpen(); }
+
+/* V7.2：鼠标模式下，自定义光环只在牌桌画面上使用；进入选项弹窗/曲库/鉴赏/聚焦时
+   恢复系统指针（弹窗背景、文字、滑杆都能看到鼠标），关闭后自动回到牌桌光环。 */
+function syncCursorMode() {
+    const nativePointer = !isVisionStarted || modalIsOpen() || galleryIsOpen() || (focusIsOpen() && inputMode === 'MOUSE');
+    document.body.classList.toggle('native-cursor', nativePointer);
+    document.body.style.cursor = nativePointer ? 'default' : 'none';
+    if (nativePointer) {
+        updateCursorVisual(0, 0, false, 'Hover');
+    } else if (inputMode === 'MOUSE') {
+        updateCursorVisual(pointerNx, pointerNy, true, isGrabbing ? 'GRAB' : 'Hover');
+    }
+}
 
 window.addEventListener('mousemove', (e) => {
     if (!isVisionStarted) return;
     pointerNx = clamp(e.clientX / window.innerWidth, 0, 1);
     pointerNy = clamp(e.clientY / window.innerHeight, 0, 1);
     if (inputMode !== 'MOUSE') return;
-    if (focusIsOpen() || galleryIsOpen()) return;
+    if (pointerOverlayIsOpen()) return;
     handTarget.x = (pointerNx - 0.5) * 16;
     handTarget.y = -(pointerNy - 0.5) * 12;
     updateCursorVisual(pointerNx, pointerNy, true, isGrabbing ? 'GRAB' : 'Hover');
@@ -2391,19 +2406,19 @@ window.addEventListener('mousemove', (e) => {
 
 window.addEventListener('mousedown', (e) => {
     if (!isVisionStarted || inputMode !== 'MOUSE' || e.button !== 0) return;
-    if (isUiTarget(e.target) || focusIsOpen() || galleryIsOpen()) return;
+    if (isUiTarget(e.target) || pointerOverlayIsOpen()) return;
     if (isBurning) return;
     beginReveal();
 });
 
 window.addEventListener('mouseup', (e) => {
-    if (!isVisionStarted || inputMode !== 'MOUSE' || isUiTarget(e.target) || focusIsOpen()) return;
+    if (!isVisionStarted || inputMode !== 'MOUSE' || isUiTarget(e.target) || pointerOverlayIsOpen()) return;
     updateCursorVisual(pointerNx, pointerNy, true, isGrabbing ? 'GRAB' : 'Hover');
 });
 
 window.addEventListener('dblclick', (e) => {
     if (!isVisionStarted || inputMode !== 'MOUSE') return;
-    if (isUiTarget(e.target) || focusIsOpen() || galleryIsOpen()) return;
+    if (isUiTarget(e.target) || pointerOverlayIsOpen()) return;
     if (isGrabbing && !isBurning) commitCard();
 });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -2531,7 +2546,7 @@ function stopGestureMode(message) {
     handTarget.y = -(pointerNy - 0.5) * 12;
     if (!isBurning) setModeTag('鼠标模式 · 已就绪');
     updateInputToggle();
-    if (isVisionStarted) updateCursorVisual(pointerNx, pointerNy, !focusIsOpen(), 'Hover');
+    syncCursorMode();
     if (message) showToast(message, 4600);
 }
 
@@ -2686,6 +2701,7 @@ async function startGestureMode() {
         }
         if (session !== handSession) return;
         inputMode = 'HAND';
+        syncCursorMode();
         handLoading = false;
         handPresent = false;
         handHasFrames = false;
@@ -2711,7 +2727,7 @@ async function startGestureMode() {
         inputMode = 'MOUSE';
         if (!isBurning) setModeTag('鼠标模式 · 已就绪');
         updateInputToggle();
-        if (isVisionStarted) updateCursorVisual(pointerNx, pointerNy, !focusIsOpen(), 'Hover');
+        syncCursorMode();
         showToast(handErrorMessage(err), 4800);
         console.warn('手势模式未启用:', err);
     }
@@ -2846,11 +2862,10 @@ window.enterVision = () => {
     $('ui-layer').classList.add('active');
     $('end-session-btn').hidden = true;
     $('start-btn').innerText = '开启灵视';
-    document.body.style.cursor = 'none';
+    syncCursorMode();
     setModeTag('鼠标模式 · 已就绪');
     updateInputToggle();
     updateActionStates();
-    updateCursorVisual(pointerNx, pointerNy, true, 'Hover');
     spawnCard();
     startHideTimer = setTimeout(() => { $('start-screen').style.display = 'none'; startHideTimer = null; }, 1500);
 };
@@ -2867,8 +2882,7 @@ window.returnHome = () => {
     sessionPaused = true;
     isVisionStarted = false;
     $('ui-layer').classList.remove('active');
-    document.body.style.cursor = 'default';
-    updateCursorVisual(0, 0, false, 'Hover');
+    syncCursorMode();
     const startScreen = $('start-screen');
     clearTimeout(startHideTimer); startHideTimer = null;
     startScreen.style.display = 'flex';
@@ -2974,3 +2988,10 @@ function animate(now) {
     renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
+
+/* V7.2：自动跟踪所有选项目录/曲库/鉴赏/聚焦的显隐，统一恢复或收起系统指针。 */
+const cursorOverlayObserver = new MutationObserver(() => syncCursorMode());
+document.querySelectorAll('.v7-modal, #deck-gallery, #focus-view').forEach(el => {
+    cursorOverlayObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+});
+syncCursorMode();
