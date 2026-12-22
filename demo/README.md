@@ -1,11 +1,12 @@
 # ORACLE LAB 实验资产说明
 
-本目录只属于 `experiment/v8-oracle-demo`（预发布 `v8.0-demo.1`），不属于 V7.1 稳定发行物。
+本目录只属于 `experiment/v8-oracle-demo`（当前预发布 `v8.0-demo.2`；`v8.0-demo.1` 保留作历史），不属于 V7.2 稳定发行物。
 
 | 文件 | 用途 |
 | --- | --- |
-| `tarot-vision-v8.0-demo.1.html` | 可双击运行的完整单文件 demo，与根 `index.html` 字节一致 |
-| `tarot-vision-offline-pack-v8.0-demo.1.json` | 可选的 78 张牌面离线包（WebP base64 + 单张 SHA-256） |
+| `tarot-vision-v8.0-demo.2.html` | 当前可双击运行的完整单文件 demo（含鼠标指针修复），与根 `index.html` 字节一致 |
+| `tarot-vision-v8.0-demo.1.html` | 上一版 demo 历史快照 |
+| `tarot-vision-offline-pack-v8.0-demo.1.json` | 可选的 78 张牌面离线包（WebP base64 + 单张 SHA-256；数据与格式未变，沿用 v8.0-demo.1 文件名） |
 | `SHA256SUMS.txt` | 上述两份资产的 SHA-256 |
 | `screenshots/` | 断网无头 Chrome 端到端回归中截取的评估图 |
 

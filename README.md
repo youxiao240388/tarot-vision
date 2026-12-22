@@ -1,6 +1,8 @@
-# 🧪 塔罗·灵境 V8.0-demo · ORACLE LAB
+# 🧪 塔罗·灵境 V8.0-demo.2 · ORACLE LAB
 
-> **实验预发布，可能整体舍弃。** 当前分支 `experiment/v8-oracle-demo`，标签 `v8.0-demo.1`（GitHub prerelease）。**稳定版仍是 `main` 的 V7.1 AURELIA**；不要把这里的四组设计默认视为已验收功能。
+> **实验预发布，可能整体舍弃。** 当前分支 `experiment/v8-oracle-demo`，标签 `v8.0-demo.2`（GitHub prerelease）；上一版 `v8.0-demo.1` 保留作历史。**稳定版是 `main` 的 V7.2 AURELIA**；不要把这里的四组设计默认视为已验收功能。
+
+**demo.2 修复：** 与 V7.2 同步修复鼠标指针问题——在牌桌之外打开 Oracle 牌阵/解读弹窗、离线面板、曲库、外观或鉴赏时恢复系统原生鼠标；弹窗背景默认箭头、文本输入 I-beam、按钮手型；关闭后自动回到牌桌光环，并阻止弹窗期间牌桌抽牌穿透。离线牌面包数据/格式未变，继续使用 `v8.0-demo.1` 文件名。
 
 V7.1 的稳定能力（返回主页、牌局恢复、四境/四装帧、曲库、手势与离线兜底）在这个单 HTML demo 中全部保留。在此之上，ORACLE LAB 试验四件事：**牌阵与提问、深度解读、引导式解读、可选离线牌面包**。
 
@@ -12,7 +14,7 @@ V7.1 的稳定能力（返回主页、牌局恢复、四境/四装帧、曲库�
 
 ## 🚀 怎么体验
 
-- 最快：从 [v8.0-demo.1 prerelease](https://github.com/youxiao240388/tarot-vision/releases/tag/v8.0-demo.1) 下载 `tarot-vision-v8.0-demo.1.html`（单文件约 950 KB）直接打开；离线牌面包 `tarot-vision-offline-pack-v8.0-demo.1.json`（约 4.86 MB）也附在同一 Release。
+- 最快：从 [v8.0-demo.2 prerelease](https://github.com/youxiao240388/tarot-vision/releases/tag/v8.0-demo.2) 下载 `tarot-vision-v8.0-demo.2.html`（单文件约 953 KB）直接打开；离线牌面包 `tarot-vision-offline-pack-v8.0-demo.1.json`（约 4.86 MB）也附在同一 Release。
 - 主页左上「☾ 牌阵与提问」写问题、选牌阵与侧重 →「开启灵视」抽满相应张数 → 左栏 **✦ 深度解读** / **☾ 引导式解读**。
 - 离线牌面：主页「⤓ 离线牌面包」打开面板 → 下载 Release 的 JSON →「选择离线牌面包安装」→ 刷新后断网仍显示 78 张 RWS 名画。只存本机浏览器 IndexedDB，不上传。
 - 想更换牌阵：先「⌂ 主页」/`H` →「结束本次牌局」，再重新设置。已有牌落定时只允许修改提问与侧重点。
@@ -63,12 +65,13 @@ V7.1 的稳定能力（返回主页、牌局恢复、四境/四装帧、曲库�
 
 ## 🛠️ 实验分支工程
 
-同一套单文件工程：`src/template.html + src/app.js + src/vendor/three.min.js → index.html`；`build-manifest.json` 记录版本/哈希；`npm run build:check`、`npm test`、`npm run test:e2e` 是门禁；CI 在 `experiment/**` 分支运行，推 `v8.0-demo.1` tag 触发自动 prerelease。Demo 的测试为 `tests/demo.test.mjs`（4 项静态/资产完整性）与 `tests/e2e-demo.mjs`（11 个断网无头 Chrome 场景），不修改稳定版测试与快照。
+同一套单文件工程：`src/template.html + src/app.js + src/vendor/three.min.js → index.html`；`build-manifest.json` 记录版本/哈希；`npm run build:check`、`npm test`、`npm run test:e2e` 是门禁；CI 在 `experiment/**` 分支运行，推 `v8.0-demo.2` tag 触发自动 prerelease。Demo 的测试为 `tests/demo.test.mjs`（4 项静态/资产完整性）与 `tests/e2e-demo.mjs`（12 个断网无头 Chrome 场景，含 Oracle 弹窗鼠标指针），不修改稳定版测试与快照。
 
 ```text
 src/  scripts/  tests/  .github/workflows/
 demo/
-├── tarot-vision-v8.0-demo.1.html           # 实验单文件（同根 index.html）
+├── tarot-vision-v8.0-demo.2.html           # 当前实验单文件（同根 index.html）
+├── tarot-vision-v8.0-demo.1.html           # 上一版实验单文件（历史）
 ├── tarot-vision-offline-pack-v8.0-demo.1.json
 ├── SHA256SUMS.txt
 ├── screenshots/
@@ -78,8 +81,8 @@ versions/  # V5.1 → V7.1 稳定历史快照，全部保持原字节
 
 ## 📜 版本定位
 
-- **V7.1**（`main` / tag `v7.1`）：稳定优化小版本，可继续正常使用。
-- **V8.0-demo.1**（本分支 / prerelease）：四大实验功能，仅供评估；**不是 V8 正式版，也不自动成为 latest**。
+- **V7.2**（`main` / tag `v7.2`）：稳定小版本，修复选项弹窗鼠标指针，可继续正常使用。
+- **V8.0-demo.2**（本分支 / prerelease）：四大实验功能 + 同步鼠标指针修复，仅供评估；**不是 V8 正式版，也不自动成为 latest**。
 - 按「新增核心功能是大版本、优化是小版本」规则：如果评估通过，再收敛设计与交互、补上内容/历史/响应式后另发 V8.0 正式版；若舍弃，直接删实验分支/保留预发布记录，稳定线不受影响。
 
 完整变更见 [CHANGELOG.md](CHANGELOG.md)；许可证 MIT，见 [LICENSE](LICENSE)。

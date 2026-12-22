@@ -1,14 +1,14 @@
 {
   "name": "tarot-vision",
-  "version": "8.0.0-demo.1",
+  "version": "8.0.0-demo.2",
   "codename": "ORACLE",
   "channel": "experimental",
   "output": "index.html",
-  "bytes": 951384,
-  "sha256": "3461a24dd7468522bc47760389e41155093ace524a1dfd1e7221db58b533f7d1",
+  "bytes": 952653,
+  "sha256": "dfd07f29b383949cb85d24ed8243638655eab97553e4cdb2029aed4382326876",
   "inputs": {
-    "template": "621732e1beca554f2f9674616deaaa0b546826a60882869044f5ded94e998e52",
-    "app": "627ea9f27472f8c706e80b69131877774d03b7f69a71f4cf1ac472a6ce3ebe85",
+    "template": "c3c5d2a81439a922d20afba28e7a7f5f29b7b40f317994869f3e21535e273e4b",
+    "app": "7cd3c935d5f54ae4fd19e83f175023f5320741c4eaac26c2814aaa8dc5a2855a",
     "three": "1d5f6beaf6d82d1563957cf3fc0ebe402df7e3445cab7e725c9a46d3e222c176"
   }
 }

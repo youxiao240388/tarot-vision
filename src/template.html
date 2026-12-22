@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>塔罗·灵境 | Tarot Vision V8.0-demo (Oracle Lab)</title>
+    <title>塔罗·灵境 | Tarot Vision V8.0-demo.2 (Oracle Lab)</title>
     
     <style>
         :root { 
@@ -203,6 +203,9 @@
             z-index: 9999 !important; pointer-events: none; opacity: 0; transition: 0.2s;
         }
         #hand-cursor::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: currentColor; transform: translate(-50%, -50%); border-radius: 50%; }
+        /* V7.2/V8 demo.2：在任何弹窗 / 选项 / 鉴赏 / 鼠标聚焦界面恢复系统指针，避免只有悬停在按钮上才看得见鼠标。 */
+        body.native-cursor { cursor: default !important; }
+        body.native-cursor textarea, body.native-cursor input[type="text"], body.native-cursor input:not([type]) { cursor: text !important; }
 
         .left-panel-group { position: absolute; top: 25px; left: 25px; width: 240px; display: flex; flex-direction: column; gap: 15px; }
         
@@ -810,7 +813,7 @@
     </div>
     <div class="title-group">
         <h1 class="main-title">塔罗 · 灵境</h1>
-        <p class="sub-title">TAROT VISION V8.0-DEMO · ORACLE LAB</p>
+        <p class="sub-title">TAROT VISION V8.0-DEMO.2 · ORACLE LAB</p>
     </div>
     
     <button class="start-btn" id="start-btn" onclick="enterVision()">开启灵视</button>

@@ -91,9 +91,9 @@ try {
   const gameUrl = pathToFileURL(path.join(root, 'index.html')).href;
   await browser.send('Page.navigate', { url: gameUrl });
   await browser.waitFor('document.readyState === "complete" && typeof OfflinePack === "object" && typeof Playlist === "object" && Playlist.ready', 12000, 'demo ready');
-  console.log('V8.0-demo ORACLE LAB offline E2E');
+  console.log('V8.0-demo.2 ORACLE LAB offline E2E');
 
-  assert.match(await browser.eval('document.title'), /V8\.0-demo/);
+  assert.match(await browser.eval('document.title'), /V8\.0-demo\.2/);
   assert.equal(await browser.eval('oracleActiveSpread().id'), 'thread');
   assert.match(await browser.eval('document.getElementById("oracle-summary").textContent'), /时间之流.*未填写提问/);
   assert.equal(await browser.eval('document.querySelectorAll("#drawn-cards-container .drawn-card-slot").length'), 3);
@@ -123,10 +123,13 @@ try {
   await browser.eval('openOracleSetup(); document.querySelector(".oracle-spread-opt[data-spread=star]").click(); document.querySelector("#oracle-modal .v8-primary").click()'); await sleep(250);
   assert.equal(await browser.eval('document.getElementById("oracle-modal").classList.contains("active")'), true, 'spread change must be blocked while cards are on the table');
   assert.equal(await browser.eval('oracleState.spreadId'), 'compass');
+  let modalCursor = await browser.eval(`({native:document.body.classList.contains('native-cursor'),body:getComputedStyle(document.body).cursor,ring:getComputedStyle(document.getElementById('hand-cursor')).opacity,dialog:getComputedStyle(document.querySelector('#oracle-modal .v7-dialog')).cursor,textarea:getComputedStyle(document.getElementById('oracle-question-input')).cursor,button:getComputedStyle(document.querySelector('#oracle-modal .v8-primary')).cursor})`);
+  assert.equal(modalCursor.native, true); assert.equal(modalCursor.body, 'default'); assert.ok(parseFloat(modalCursor.ring) < 0.05); assert.equal(modalCursor.dialog, 'default'); assert.equal(modalCursor.textarea, 'text'); assert.equal(modalCursor.button, 'pointer');
   await browser.screenshot('v8-02b-spread-guard.png');
-  await browser.eval('closeOracleSetup()');
+  await browser.eval('closeOracleSetup()'); await browser.waitFor('!document.body.classList.contains("native-cursor") && parseFloat(getComputedStyle(document.getElementById("hand-cursor")).opacity)>0.9', 3000, 'aura restored after Oracle setup');
   let drawn = await browser.eval(`({logs:document.querySelectorAll('.log-item').length,imgs:document.querySelectorAll('.drawn-card-slot img').length,names:drawnCards.map(c=>c.name),deepDisabled:document.getElementById('deep-reading-btn').disabled,context:document.getElementById('oracle-context').innerText,readingVisible:document.getElementById('card-display').classList.contains('visible'),starModal:document.getElementById('oracle-modal').classList.contains('active')})`);
   assert.equal(drawn.logs, 3); assert.equal(drawn.imgs, 3); assert.equal(drawn.names.length, 3); assert.equal(drawn.deepDisabled, false); assert.match(drawn.context, /破局罗盘 3\/3/); assert.equal(drawn.readingVisible, false); assert.equal(drawn.starModal, false); ok('固定牌阵：候选牌阵变更被拦截；完整抽满 3 张后停止发牌并启用解读入口');
+  ok('demo cursor：牌局中打开 Oracle 选项弹窗时恢复系统指针（背景箭头、文本框 I-beam、按钮手型），关闭后牌桌光环恢复');
 
   // 2) Deep reading
   await browser.eval('document.getElementById("deep-reading-btn").click()'); await browser.waitFor('document.getElementById("deep-modal").classList.contains("active")'); await sleep(350);

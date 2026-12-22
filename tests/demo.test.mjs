@@ -20,16 +20,16 @@ test('demo build is deterministic and matches committed single file + manifest',
   assert.equal(Buffer.compare(archived, a.bytes), 0, 'demo release asset must equal built index');
   assert.deepEqual(JSON.parse(await readFile(path.join(root, 'build-manifest.json'), 'utf8')), a.manifest);
   assert.equal(a.manifest.channel, 'experimental');
-  assert.equal(a.manifest.version, '8.0.0-demo.1');
+  assert.equal(a.manifest.version, '8.0.0-demo.2');
 });
 
 test('demo is clearly marked experimental and includes four experiment surfaces', async () => {
   const html = await readFile(path.join(root, 'index.html'), 'utf8');
-  assert.equal(pkg.version, '8.0.0-demo.1');
+  assert.equal(pkg.version, '8.0.0-demo.2');
   assert.equal(pkg.channel, 'experimental');
-  assert.equal(pkg.releaseTag, 'v8.0-demo.1');
-  assert.ok(html.includes('Tarot Vision V8.0-demo (Oracle Lab)'));
-  assert.ok(html.includes('TAROT VISION V8.0-DEMO · ORACLE LAB'));
+  assert.equal(pkg.releaseTag, 'v8.0-demo.2');
+  assert.ok(html.includes('Tarot Vision V8.0-demo.2 (Oracle Lab)'));
+  assert.ok(html.includes('TAROT VISION V8.0-DEMO.2 · ORACLE LAB'));
   assert.ok(html.includes('实验 demo，可能舍弃'));
   for (const id of ['oracle-modal', 'deep-modal', 'guided-modal', 'offline-modal', 'oracle-question-input', 'deep-reading-body', 'guided-note', 'offline-file']) {
     assert.ok(html.includes(`id="${id}"`), 'missing #' + id);
@@ -37,6 +37,9 @@ test('demo is clearly marked experimental and includes four experiment surfaces'
   assert.ok(html.includes('ORACLE_SPREADS'));
   assert.ok(html.includes('GUIDED_STORAGE_KEY'));
   assert.ok(html.includes('TarotVisionOfflinePackV8'));
+  assert.ok(html.includes('syncCursorMode'));
+  assert.ok(html.includes('native-cursor'));
+  assert.ok(html.includes('pointerOverlayIsOpen'));
   assert.ok(html.includes('OFFLINE_ART_PACK_MARKER') === false);
   assert.ok(!html.includes('__gestureLab'));
   assert.ok(Buffer.byteLength(html) < 1_100_000, 'demo remains a sub-1.1MB single HTML');
