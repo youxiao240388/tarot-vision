@@ -28,7 +28,7 @@ if (pkg.channel !== 'stable' && !tag.includes('-')) fail('experimental releases 
 if (Buffer.compare(bytes, rebuilt.bytes) !== 0) fail('index.html is stale; run npm run build');
 if (manifest.sha256 !== sha(bytes)) fail('build-manifest sha256 mismatch');
 const html = bytes.toString('utf8');
-if (!html.includes(`Tarot Vision V${pkg.displayVersion} (`) || !html.includes(`TAROT VISION V${pkg.displayVersion} ·`)) fail('visible version in HTML does not match package.displayVersion');
+if (!html.includes(`Tarot Vision V${pkg.displayVersion} (`) || !html.toLowerCase().includes(`tarot vision v${pkg.displayVersion.toLowerCase()} ·`)) fail('visible version in HTML does not match package.displayVersion');
 if (html.includes('__gestureLab') || html.includes('LOCAL TELEMETRY')) fail('debug instrumentation found in release');
 const asset = await readFile(path.join(root, pkg.releaseAsset)).catch(() => null);
 if (!asset) fail('release asset missing: ' + pkg.releaseAsset);

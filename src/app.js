@@ -1323,11 +1323,75 @@ function cardFileName(id) {
     const idx = RANKS.findIndex(r => r.id === id.slice(2)) + 1;
     return `${meta.file}${String(idx).padStart(2, '0')}.jpg`;
 }
-const FRONT_URL = (id) => `https://images.weserv.nl/?url=www.sacred-texts.com/tarot/pkt/img/${id}.jpg&w=400&output=webp`;
+const offlineCardUrls = new Map();
+function FRONT_URL(id) { return offlineCardUrls.get(id) || `https://images.weserv.nl/?url=www.sacred-texts.com/tarot/pkt/img/${id}.jpg&w=400&output=webp`; }
 const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
 const SLOT_TAGS = ['I · 现在', 'II · 过去', 'III · 远古'];
 const SLOT_EN = ['PRESENT', 'PAST', 'ANCIENT'];
 const SLOT_CN = ['现在', '过去', '远古'];
+
+/* ===== V8 EXPERIMENT · ORACLE LAB 数据层（独立 demo，可整体舍弃） ===== */
+const ORACLE_SPREADS = {
+    daily: {
+        id: 'daily', name: '今日指引', en: 'DAILY ORACLE', count: 1,
+        desc: '只抽一张，为今天定下一个觉察方向。',
+        positions: [{ label: '今日之镜', en: 'TODAY', prompt: '今天最值得留意的主题是什么？' }]
+    },
+    thread: {
+        id: 'thread', name: '时间之流', en: 'THREAD OF TIME', count: 3,
+        desc: '看一件事如何从过去走到当下，再望向下一步。',
+        positions: [
+            { label: '过去 · 根源', en: 'PAST', prompt: '哪些已经发生的事，仍在塑造此刻的你？' },
+            { label: '现在 · 课题', en: 'PRESENT', prompt: '此刻最需要被看见的核心是什么？' },
+            { label: '未来 · 趋向', en: 'FUTURE', prompt: '若延续当前方向，接下来可能走向哪里？' }
+        ]
+    },
+    compass: {
+        id: 'compass', name: '破局罗盘', en: 'BREAKTHROUGH COMPASS', count: 3,
+        desc: '把困境拆成现状、阻力与可行动的下一步。',
+        positions: [
+            { label: '现状 · 我看见的', en: 'REALITY', prompt: '客观来看，现在发生了什么？' },
+            { label: '阻碍 · 卡住我的', en: 'OBSTACLE', prompt: '是什么让事情难以推进，或你在回避什么？' },
+            { label: '下一步 · 可做的', en: 'NEXT STEP', prompt: '哪一个足够小、今天就能开始的行动值得尝试？' }
+        ]
+    },
+    mirror: {
+        id: 'mirror', name: '关系之镜', en: 'RELATIONSHIP MIRROR', count: 4,
+        desc: '适用于亲密关系、友谊或重要合作，照见双方与关系本身。',
+        positions: [
+            { label: '我 · 我的状态', en: 'SELF', prompt: '在这段关系里，我带着怎样的期待与感受？' },
+            { label: '对方 · 其视角', en: 'OTHER', prompt: '如果对方也有真实感受，他/她可能在经历什么？' },
+            { label: '关系 · 共同课题', en: 'BOND', prompt: '我们之间反复出现的模式或共同课题是什么？' },
+            { label: '下一步 · 关系的趋向', en: 'NEXT', prompt: '为了更健康的连接，关系需要怎样的一步？' }
+        ]
+    },
+    star: {
+        id: 'star', name: '星芒五牌', en: 'FIVE-POINT STAR', count: 5,
+        desc: '更完整的全景：核心、资源、阻力、建议与可能趋向。',
+        positions: [
+            { label: '核心 · 议题', en: 'CORE', prompt: '这件事真正的中心议题是什么？' },
+            { label: '资源 · 已拥有的', en: 'RESOURCE', prompt: '你身边或内在有哪些可调用的支持？' },
+            { label: '阻力 · 需要面对的', en: 'CHALLENGE', prompt: '什么在拉扯你，或需要被诚实承认？' },
+            { label: '建议 · 值得尝试的', en: 'ADVICE', prompt: '哪条行动或态度更贴近你的真实需要？' },
+            { label: '趋向 · 可能的果实', en: 'OUTCOME', prompt: '若采取这样的态度，可能打开什么空间？' }
+        ]
+    }
+};
+const ORACLE_FOCUS = {
+    general: { label: '综合', lens: '把牌面当作当下处境的镜子，不急于追求唯一正确的答案。', question: '这份解读最先让你联想到生活中的哪件事？' },
+    love: { label: '关系', lens: '重点观察需要、边界、沟通方式，以及双方各自能承担的部分。', question: '在最近一次让你在意的互动里，你真正需要的是什么？' },
+    career: { label: '事业', lens: '重点观察方向感、行动节奏、协作关系与可积累的价值。', question: '工作里哪一步最需要你主动澄清或争取？' },
+    money: { label: '财务', lens: '重点观察对资源的安全感、风险承受度与长期价值，不把牌面当投资建议。', question: '面对金钱决策时，你更担心失去什么、又想守住什么？' },
+    self: { label: '自我成长', lens: '重点观察信念、情绪与反复出现的模式，把选择权带回自己手里。', question: '如果暂时放下应有之义，你内心更诚实的感受是什么？' }
+};
+const ORACLE_STORAGE_KEY = 'tarotVision.oracleState.v8';
+let oracleState = (() => {
+    try {
+        const saved = JSON.parse(localStorage.getItem(ORACLE_STORAGE_KEY) || 'null');
+        if (saved && ORACLE_SPREADS[saved.spreadId]) return { spreadId: saved.spreadId, question: String(saved.question || '').slice(0, 160), focus: ORACLE_FOCUS[saved.focus] ? saved.focus : 'general' };
+    } catch (_) {}
+    return { spreadId: 'thread', question: '', focus: 'general' };
+})();
 
 /* =====================================================================
    三、离线也不空白的牌面 · 运行时绘制的星象牌面（远程名画加载后替换）
@@ -1938,6 +2002,10 @@ function updateActionStates() {
     if (action) action.innerText = hasSpread ? ' ▾' : '';
     focusResetButton.disabled = !hasSpread || isBurning;
     focusResetButton.innerText = isBurning ? '✦ 正在燃尽旧牌…' : '✦ 燃尽旧牌 · 重新抽取';
+    const deepBtn = $('deep-reading-btn'), guidedBtn = $('guided-reading-btn');
+    if (deepBtn) deepBtn.disabled = !hasSpread || isBurning;
+    if (guidedBtn) guidedBtn.disabled = !hasSpread || isBurning;
+    renderOracleContext();
 }
 
 /* ---------- 聚焦视图 ---------- */
@@ -1971,10 +2039,11 @@ window.openFocusView = () => {
             <div style="font-size:0.8rem; margin-top:10px; opacity:0.72">先翻开一张牌，再双击或握拳将它落定</div>
         </div>`;
     } else {
-        const displayOrder = [];
-        if (drawnCards[2]) displayOrder.push({ data: drawnCards[2], label: 'III. ANCIENT' });
-        if (drawnCards[1]) displayOrder.push({ data: drawnCards[1], label: 'II. PAST' });
-        if (drawnCards[0]) displayOrder.push({ data: drawnCards[0], label: 'I. PRESENT' });
+        const positions = oracleActiveSpread().positions;
+        const displayOrder = drawnCards.map((data, i) => ({
+            data,
+            label: `${String(i + 1).padStart(2, '0')} · ${(positions[i] || {}).en || ''}`
+        }));
         contentHtml = displayOrder.map(item => `
             <div class="focus-card-item">
                 <img src="${FRONT_URL(item.data.id)}" alt="${item.data.name}" style="transform: ${item.data.isReversed ? 'rotate(180deg)' : 'none'}" onerror="this.onerror=null;this.dataset.fallback='1';this.src=window.__fallbackCardURL('${item.data.id}')">
@@ -2035,6 +2104,7 @@ function refreshCardFace(mesh) {
 
 function spawnCard() {
     if (cardMesh || !isVisionStarted) return;
+    if (drawnCards.length >= oracleActiveSpread().count) return;
     const available = TAROT_DECK.filter(car => !drawnCards.some(drawn => drawn.id === car.id));
     const pool = available.length > 0 ? available : TAROT_DECK;
     const data = pool[Math.floor(Math.random() * pool.length)];
@@ -2105,7 +2175,11 @@ function commitCard() {
     clearTimeout(spawnTimer);
     spawnTimer = setTimeout(() => {
         spawnTimer = null;
-        if (isVisionStarted && !isBurning && !cardMesh) spawnCard();
+        if (isVisionStarted && !isBurning && !cardMesh) {
+            if (drawnCards.length >= oracleActiveSpread().count) {
+                showToast('牌阵已齐：点「✦ 深度解读」或「☾ 引导式解读」继续。', 3400);
+            } else spawnCard();
+        }
     }, 1500);
 }
 
@@ -2222,12 +2296,29 @@ function createSacredFire() {
 
 /* ---------- 牌阵与历史 ---------- */
 function renderSlots() {
-    for (let i = 0; i < 3; i++) {
+    const spread = oracleActiveSpread();
+    const container = $('drawn-cards-container');
+    const group = document.querySelector('.right-panel-group');
+    if (group) group.classList.toggle('oracle-wide', spread.count > 1 && spread.count !== 3);
+    if (container) {
+        container.innerHTML = '';
+        for (let i = 0; i < spread.count; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'drawn-card-slot'; slot.id = 'slot-' + i;
+            const tag = document.createElement('div');
+            tag.className = 'slot-tag'; tag.innerText = spread.positions[i].label;
+            slot.appendChild(tag);
+            container.appendChild(slot);
+        }
+    }
+    for (let i = 0; i < spread.count; i++) {
         const slot = $('slot-' + i);
+        if (!slot) continue;
         slot.className = 'drawn-card-slot';
-        slot.innerHTML = '';
+        const old = slot.querySelector('img'); if (old) old.remove();
         const tag = document.createElement('div');
-        tag.className = 'slot-tag'; tag.innerText = SLOT_TAGS[i];
+        tag.className = 'slot-tag'; tag.innerText = spread.positions[i].label;
+        const existingTag = slot.querySelector('.slot-tag'); if (existingTag) existingTag.remove();
         slot.appendChild(tag);
         slot.style.borderColor = ''; slot.style.boxShadow = '';
         const card = drawnCards[i];
@@ -2245,13 +2336,15 @@ function renderSlots() {
 }
 
 function updateDrawnUI(newData) {
-    drawnCards.unshift(newData);
-    if (drawnCards.length > 3) drawnCards.pop();
+    const spread = oracleActiveSpread();
+    drawnCards.push(newData);
+    if (drawnCards.length > spread.count) drawnCards.shift();
     renderSlots();
     const log = $('log-list');
     const item = document.createElement('div');
     item.className = 'log-item';
-    item.innerText = `${newData.name} · ${newData.isReversed ? '逆位' : '正位'}`;
+    const pos = spread.positions[Math.min(drawnCards.length - 1, spread.positions.length - 1)];
+    item.innerText = `${pos ? pos.label.split(' · ')[0] + ' · ' : ''}${newData.name} · ${newData.isReversed ? '逆位' : '正位'}`;
     log.prepend(item);
     updateActionStates();
 }
@@ -2914,7 +3007,7 @@ document.addEventListener('keydown', (e) => {
     const typing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]');
     if (typing) return;
     if ((e.key === 'h' || e.key === 'H') && isVisionStarted && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if ($('appearance-modal').classList.contains('active') || $('audio-modal').classList.contains('active')) return;
+        if (document.querySelector('.v7-modal.active')) return;
         e.preventDefault(); window.returnHome(); return;
     }
     if (e.key !== 'Escape') return;
@@ -2974,3 +3067,372 @@ function animate(now) {
     renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
+
+/* =====================================================================
+   V8 EXPERIMENT · ORACLE LAB
+   以下四组能力仅存在于实验分支/预发布 demo，可整体舍弃而不影响 V7.1 稳定版。
+   1) 牌阵与提问  2) 深度解读  3) 引导式解读  4) 可选离线牌面包
+   ===================================================================== */
+function escHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function oracleActiveSpread() { return ORACLE_SPREADS[oracleState.spreadId] || ORACLE_SPREADS.thread; }
+function renderOracleContext() {
+    const spread = oracleActiveSpread();
+    const focus = ORACLE_FOCUS[oracleState.focus] || ORACLE_FOCUS.general;
+    const q = oracleState.question.trim();
+    const plain = `${spread.name} ${drawnCards.length}/${spread.count} · ${focus.label} · ${q ? '提问：' + q : '未填写提问'}`;
+    const summary = $('oracle-summary'); if (summary) summary.textContent = plain;
+    const ctx = $('oracle-context');
+    if (ctx) ctx.innerHTML = `<b>${escHtml(spread.name)}</b> ${drawnCards.length}/${spread.count} · ${escHtml(focus.label)}<br>${q ? '提问：' + escHtml(q) : '尚未填写提问 · 在主页「牌阵与提问」设置'}`;
+}
+
+/* ---------- 1) 牌阵与提问 ---------- */
+let oracleDraft = { ...oracleState };
+function renderOracleSpreads() {
+    const grid = $('oracle-spread-grid'); if (!grid) return;
+    grid.innerHTML = Object.values(ORACLE_SPREADS).map(sp => `
+        <button type="button" class="oracle-spread-opt${oracleDraft.spreadId === sp.id ? ' active' : ''}" data-spread="${sp.id}" role="radio" aria-checked="${oracleDraft.spreadId === sp.id}">
+            <span class="os-top"><strong>${escHtml(sp.name)}</strong><span class="os-count">${sp.count} 张</span></span>
+            <small>${escHtml(sp.en)} · ${escHtml(sp.desc)}</small>
+            <span class="os-pos">${sp.positions.map(p => escHtml(p.label)).join(' → ')}</span>
+        </button>`).join('');
+    grid.querySelectorAll('.oracle-spread-opt').forEach(btn => btn.addEventListener('click', () => {
+        oracleDraft.spreadId = btn.dataset.spread;
+        renderOracleSpreads(); updateOracleDraftHint();
+    }));
+}
+function updateOracleDraftHint() {
+    const hint = $('oracle-save-hint'); if (!hint) return;
+    const changed = oracleDraft.spreadId !== oracleState.spreadId;
+    if ((drawnCards.length > 0 || isGrabbing) && changed) hint.textContent = '当前牌局已有牌落定或正在翻牌：可以修改提问与侧重；若想换牌阵，请先回到主页「结束本次牌局」。';
+    else if (isVisionStarted && changed) hint.textContent = '新牌阵会在应用后立即生效，尚未落定的牌会保留。';
+    else if (drawnCards.length > 0) hint.textContent = '牌阵保持不变时，可直接更新提问与侧重点，已抽出的牌不会重置。';
+    else hint.textContent = '';
+}
+window.openOracleSetup = () => {
+    oracleDraft = { ...oracleState };
+    $('oracle-question-input').value = oracleDraft.question;
+    $('oracle-focus-select').value = oracleDraft.focus;
+    renderOracleSpreads(); updateOracleDraftHint();
+    $('oracle-modal').classList.add('active'); $('oracle-modal').setAttribute('aria-hidden', 'false');
+};
+window.closeOracleSetup = () => { $('oracle-modal').classList.remove('active'); $('oracle-modal').setAttribute('aria-hidden', 'true'); };
+window.saveOracleSetup = () => {
+    const spreadChanged = oracleDraft.spreadId !== oracleState.spreadId;
+    if ((drawnCards.length > 0 || isGrabbing) && spreadChanged) { updateOracleDraftHint(); showToast('请先回到主页「结束本次牌局」，再更换牌阵。', 3600); return; }
+    oracleDraft.question = $('oracle-question-input').value.trim().slice(0, 160);
+    oracleDraft.focus = ORACLE_FOCUS[$('oracle-focus-select').value] ? $('oracle-focus-select').value : 'general';
+    oracleState = { ...oracleDraft };
+    try { localStorage.setItem(ORACLE_STORAGE_KEY, JSON.stringify(oracleState)); } catch (_) {}
+    window.closeOracleSetup();
+    if (spreadChanged) { renderSlots(); updateActionStates(); }
+    renderOracleContext();
+    const sp = oracleActiveSpread();
+    showToast(`已应用：${sp.name}（${sp.count} 张） · ${ORACLE_FOCUS[oracleState.focus].label}${oracleState.question ? ' · 提问已记录' : ''}`, 3200);
+};
+
+/* ---------- 2) 深度解读：位置 × 牌义 × 元素/阶段 × 侧重 × 跨牌综合 ---------- */
+const ORACLE_SUIT_LENS = {
+    major: { element: '灵', name: '大阿卡纳', stage: '大阿卡纳属于原型与人生课题层，往往不只是眼前的小事，而是会反复出现的成长主题。它像一面放大镜，邀请你看见更大的阶段。' },
+    wands: { element: '火', name: '权杖', stage: '权杖属火，落在意志、行动、创造与热望上。它不只问“想不想”，更追问“愿不愿意持续做、如何把火用在正确的地方”。' },
+    cups: { element: '水', name: '圣杯', stage: '圣杯属水，落在情感、关系、直觉与内在滋养上。它关注感受如何流动，哪些需要被承认，以及你是否把情绪当作信息而不是命令。' },
+    swords: { element: '风', name: '宝剑', stage: '宝剑属风，落在思考、语言、判断与真相上。它提醒你看清念头与叙事，分辨事实和臆测，并用更清晰的方式表达。' },
+    pentacles: { element: '土', name: '星币', stage: '星币属土，落在资源、身体、时间、金钱与可落地的成果上。它关心可持续的节奏：今天播下什么，明天能收获什么。' }
+};
+const ORACLE_RANK_PHASE = [
+    '', '这是周期的起点，像刚点亮的火种：重要的是允许开始，而不是立刻做到完美。',
+    '呈现两种力量的对照与校准：合作、平衡或做出取舍是关键词。',
+    '从单点走向协作与初步成形：把想法表达出来，接受反馈，让它长成雏形。',
+    '结构趋于稳定，也可能因为太习惯而停滞：在安全与停滞之间留一道缝。',
+    '出现摩擦、失落或争夺：冲突并不等于失败，它在暴露需要调整的边界。',
+    '经历波折后的回流与修复：重新建立秩序，允许支持进入。',
+    '来到复盘与筛选的节点：有些东西该留下，有些该放手，诚实评估比盲目前进更重要。',
+    '行动加快，进入练习、专注与持续推进的阶段：速度与耐心同样重要。',
+    '接近阶段的成熟与收获，也伴随临界压力：你已经比以为的更有准备。',
+    '一个周期走到完成与交接：承认成果，也允许旧结构结束。',
+    '像信使或学徒，以好奇开始新的学习：保持可塑，不必装作全知。',
+    '行动与追寻的能量加速：有方向地投入，但也留意是否只顾冲刺而忽略感受。',
+    '把经验内化为滋养与洞察：温柔、共情、承载，需要先照顾自己。',
+    '对领域有成熟的掌握与担当：以原则和远见带领，而不是用控制换取安全感。'
+];
+const ORACLE_FOCUS_SENTENCE = {
+    general: (w, rev) => `综合来看，「${w}」是你此刻理解处境的入口：它既可能是正在发生的主题，也可能是你被邀请去练习的能力。${rev ? '先承认哪里不顺畅，再决定要不要调整方向。' : '留意它已经在哪些小事上给你正向反馈，并想想要如何把它带到更需要的地方。'}`,
+    love: (w, rev) => `放回关系里，「${w}」关乎你如何靠近、表达与设界。${rev ? '它可能先以防御、沉默、过度迁就或反复猜测出现；与其问“对方到底怎么想”，不如先确认自己的感受与底线。' : '它可以是更坦诚表达需要、也更尊重彼此节奏的起点；真正稳定的亲密，容许两个人都保有自己。'}`,
+    career: (w, rev) => `放回事业里，「${w}」对应你的行动姿态、协作方式或对成果的期待。${rev ? '它可能表现为方向摇摆、精力内耗或对外部评价过度敏感；先缩小目标，确认哪一步是你能掌控的。' : '它提示你可以把这份能量变成具体产出：说清目标、约定节奏，并让可积累的成果替你说话。'}`,
+    money: (w, rev) => `放到财务语境里，「${w}」折射你对安全感、风险与价值交换的态度。${rev ? '它可能对应焦虑驱动的决定、忽视风险或过度紧缩；先看事实与现金流，给自己留出缓冲。' : '它适合用来检视资源是否流向真正重视的事：稳健规划、量力而行，比追逐刺激更能累积底气。'}`,
+    self: (w, rev) => `放到自我成长里，「${w}」是一面照见信念与习惯的镜子。${rev ? '它可能指向被压抑的需要或旧有模式；不必马上“修好”自己，先允许那份感受被看见。' : '它说明你内在已有可依靠的品质，试着回忆一次你真正活出这种品质的时刻。'}`
+};
+function oracleCardDetail(card, index, spread, focus) {
+    const pos = spread.positions[index] || { label: `第 ${index + 1} 张`, en: `CARD ${index + 1}`, prompt: '这张牌在邀请你看见什么？' };
+    const suitKey = card.arcana === 'major' ? 'major' : card.suit;
+    const lens = ORACLE_SUIT_LENS[suitKey];
+    const words = (card.isReversed ? card.rev : card.up).split('、').map(s => s.trim()).filter(Boolean);
+    const primary = words[0] || '当前主题';
+    let interpretation;
+    if (card.arcana === 'major') {
+        interpretation = `在「${pos.label}」的位置，${card.name}${card.isReversed ? '逆位' : '正位'}以大阿卡纳的原型发声。${card.isReversed ? `逆位把「${words.join('、')}」转向内在、受阻或过度的一端：它不是坏结果的判决，而是提示这股力量可能暂时看不见、难以整合，或被你用过了头。` : `正位让「${words.join('、')}」较顺畅地显现：这是一股可以被有意识地使用的能量，也是一堂值得主动学习的课。`}`;
+    } else {
+        interpretation = `在「${pos.label}」的位置，${card.name}${card.isReversed ? '逆位' : '正位'}把${lens.element}元素带到这个议题中。${card.isReversed ? `逆位提示「${words.join('、')}」更可能以受阻、内耗或过度防御的方式出现。先别急着纠正，先看看它在保护什么。` : `正位强调「${words.join('、')}」，这是一种可以练习、可以主动运用的力量，而不只是一个等待发生的吉兆。`}`;
+    }
+    const phase = card.arcana === 'major' ? lens.stage : `${ORACLE_RANK_PHASE[card.rank] || ''} ${lens.stage}`;
+    const focusText = ORACLE_FOCUS_SENTENCE[focus.id](primary, card.isReversed);
+    return {
+        ...card, pos, words, primary, lens, phase, focusText, interpretation,
+        reflection: `${pos.prompt} ${focus.question}`
+    };
+}
+function buildDeepReading() {
+    const spread = oracleActiveSpread();
+    const focus = ORACLE_FOCUS[oracleState.focus] || ORACLE_FOCUS.general;
+    const question = oracleState.question.trim();
+    const cards = drawnCards.map((c, i) => oracleCardDetail(c, i, spread, focus));
+    const n = cards.length;
+    if (!n) return null;
+    const reversed = cards.filter(c => c.isReversed);
+    const majorCount = cards.filter(c => c.arcana === 'major').length;
+    const suitCounts = { wands: 0, cups: 0, swords: 0, pentacles: 0 };
+    cards.forEach(c => { if (c.suit && suitCounts[c.suit] !== undefined) suitCounts[c.suit]++; });
+    const dominant = Object.entries(suitCounts).sort((a, b) => b[1] - a[1])[0];
+    const dominantName = ORACLE_SUIT_LENS[dominant[0]].name;
+    const dominantLens = ORACLE_SUIT_LENS[dominant[0]];
+    const activeSuits = Object.entries(suitCounts).filter(([, count]) => count > 0);
+    const signals = [`大阿卡纳 ${majorCount}/${n}`, `逆位 ${reversed.length}/${n}`, ...activeSuits.map(([suit, count]) => `${ORACLE_SUIT_LENS[suit].name} ${count}`)];
+    const cardTrail = cards.map(c => `在「${c.pos.label}」，${c.name}${c.isReversed ? '逆位' : '正位'}提示「${c.primary}」`).join('；');
+    const paragraphs = [];
+    if (n === 1) {
+        paragraphs.push(`今天只抽一张牌：${cards[0].name}${cards[0].isReversed ? '逆位' : '正位'}，把主题收束为「${cards[0].words.join('、')}」。一张牌的解读不是替今天下结论，而是给你一个观察自己的角度。`);
+    } else {
+        paragraphs.push(`把 ${n} 张牌连起来看：${cardTrail}。这些关键词不是 ${n} 个孤立的预言，而是一条从「${cards[0].pos.label}」走向「${cards[n - 1].pos.label}」的线索。`);
+    }
+    if (majorCount * 2 >= n) paragraphs.push(`大阿卡纳占 ${majorCount}/${n} 张，原型能量较浓：这件事可能不只是流程或技巧问题，而是牵动你价值观、身份感或人生阶段的课题。它更邀请你调整看待处境的方式，而不只是换一种做法。`);
+    else paragraphs.push(`牌面以小阿卡纳为主，焦点更多落在日常可操作的层面：${dominantName}出现 ${dominant[1]} 次，${dominantLens.stage}`);
+    if (activeSuits.length > 1) paragraphs.push(`牌阵同时出现${activeSuits.map(([suit, count]) => `${ORACLE_SUIT_LENS[suit].element}（${count}）`).join('、')}：不同元素并存，说明议题牵扯不止一个层面。留意哪一种能量被忽略，它往往正是卡点所在。`);
+    if (reversed.length === 0) paragraphs.push('全部为正位：相关能量较外显，适合主动表达、推进与尝试。但顺畅不等于无需觉察，仍要留意是否因为走得太顺而忽略他人的节奏。');
+    else if (reversed.length === n) paragraphs.push('全部为逆位：这更像一段内在整理或能量回收期。与其强迫自己立刻向外行动，不如先承认疲惫、矛盾或阻抗，把节奏放慢，再决定下一步。');
+    else paragraphs.push(`${reversed.length} 张逆位（${reversed.map(c => c.name).join('、')}）夹在正位之中：一部分能量顺畅流动，另一部分转向内在或被卡住。先把后者视为需要被照顾的部分，而不是失败的证据。`);
+    paragraphs.push(question ? `回到你写下的提问：「${question}」——牌面没有替你决定答案，但它把注意力从“事情会不会变好”移回到“我可以如何看见并回应”。` : '你没有写下具体问题，这也没关系。可以从「哪一个位置最触动我」开始，把感受和事实分开，再决定要采取的一步。');
+    const first = cards[0], last = cards[n - 1];
+    const advice = [
+        `为「${first.pos.label}」留出十分钟：写下「${first.primary}」最近一次出现的具体场景，只记事实、感受和需要，不急着评价对错。`,
+        `把「${last.pos.label}」翻译成一个小行动：围绕「${last.primary}」，在 24 小时内说一句明确的话、做一个可观察的决定，或安排一段不被打扰的时间。`,
+        reversed.length > 0 ? `对逆位牌不作“赶快修正”的要求：先确认${reversed.map(c => `「${c.name}」`).join('')}提醒的疲惫或防御是否真实存在，再决定要调整、暂停，还是寻求支持。` : '正位能量充足时，更要留意节奏：把热情变成可持续的承诺，而不是靠一时冲动透支自己。'
+    ];
+    return { spread, focus, question, cards, n, majorCount, reversed, suitCounts, dominant, signals, paragraphs, advice };
+}
+function renderDeepReading() {
+    const r = buildDeepReading(); if (!r) return;
+    $('deep-sub').textContent = `${r.spread.name} · ${r.cards.length} 张 · 侧重「${r.focus.label}」 · 实验性解读，仅供自我反思`;
+    const body = $('deep-reading-body');
+    body.innerHTML = `
+        <div class="oracle-hero">
+            <h3>${escHtml(r.spread.name)} <span style="color:#a59ab5;font-size:11px">/ ${escHtml(r.spread.en)}</span></h3>
+            <div class="q"><b>你的提问：</b>${r.question ? escHtml(r.question) : '（未填写，按开放探索解读）'}</div>
+            <div class="q"><b>解读侧重：</b>${escHtml(r.focus.label)} · ${escHtml(r.focus.lens)}</div>
+        </div>
+        <div class="oracle-synthesis">
+            <h4>✦ 整体脉络 / SYNTHESIS</h4>
+            ${r.paragraphs.map(p => `<p>${escHtml(p)}</p>`).join('')}
+            <div class="oracle-signals">${r.signals.map(s => `<span class="oracle-signal">${escHtml(s)}</span>`).join('')}</div>
+        </div>
+        <div class="oracle-section-label" style="margin:15px 0 2px;color:#9a90aa;font-size:10px;letter-spacing:.1em">逐张照见 / CARD BY CARD</div>
+        ${r.cards.map((c, i) => `
+            <div class="oracle-card-block">
+                <div class="oracle-card-head">
+                    <div class="oracle-card-num">${String(i + 1).padStart(2, '0')}</div>
+                    <div><div class="name">${escHtml(c.name)}</div><div class="pos">${escHtml(c.pos.label)} · ${escHtml(c.pos.en)}</div></div>
+                    <span class="orient">${c.isReversed ? '逆位 / REVERSED' : '正位 / UPRIGHT'}</span>
+                </div>
+                <div class="oracle-kw">${c.words.map(w => `<span>${escHtml(w)}</span>`).join('')}</div>
+                <p>${escHtml(c.interpretation || '')}</p>
+                <div class="oracle-lens-grid">
+                    <div><b>能量与阶段 · ${escHtml(c.lens.element)}</b>${escHtml(c.arcana === 'major' ? c.phase : ((ORACLE_RANK_PHASE[c.rank] || '') + ' ' + c.lens.stage))}</div>
+                    <div><b>${escHtml(r.focus.label)}视角</b>${escHtml(c.focusText)}</div>
+                </div>
+                <p><b style="color:var(--gold-soft);font-weight:normal">留给你的一句话：</b>${escHtml(c.reflection)}</p>
+            </div>`).join('')}
+        <div class="oracle-advice">
+            <h4>✦ 从牌面走回生活 / SMALL STEPS</h4>
+            <ol>${r.advice.map(a => `<li>${escHtml(a)}</li>`).join('')}</ol>
+            <div style="margin-top:9px;color:#877f96;font-size:9px;line-height:1.65">※ 这是实验性的自我反思文本，不是心理诊断、医疗建议、法律意见或投资收益承诺。重要决定请结合现实信息与专业意见。</div>
+        </div>`;
+}
+window.openDeepReading = () => {
+    if (!drawnCards.length) { showToast('先落定至少一张牌，再打开深度解读。', 2600); return; }
+    window.closeGuidedReading(); window.closeOracleSetup(); window.closeOfflinePack();
+    renderDeepReading();
+    $('deep-modal').classList.add('active'); $('deep-modal').setAttribute('aria-hidden', 'false');
+};
+window.closeDeepReading = () => { $('deep-modal').classList.remove('active'); $('deep-modal').setAttribute('aria-hidden', 'true'); };
+
+/* ---------- 3) 引导式解读：先写自己的答案，再看牌面回声 ---------- */
+const GUIDED_STORAGE_KEY = 'tarotVision.guidedNotes.v8';
+let oracleGuided = { signature: '', index: 0, notes: {}, finished: false };
+function oracleReadingSignature() {
+    return [oracleActiveSpread().id, oracleState.focus, oracleState.question.trim(), ...drawnCards.map(c => c.id + (c.isReversed ? 'r' : 'u'))].join('|');
+}
+function guidedSaveProgress() {
+    try { localStorage.setItem(GUIDED_STORAGE_KEY, JSON.stringify(oracleGuided)); } catch (_) {}
+}
+function guidedCaptureNote() {
+    const note = $('guided-note');
+    if (note) oracleGuided.notes[String(oracleGuided.index)] = note.value.slice(0, 600);
+}
+function renderGuidedStep() {
+    const r = buildDeepReading(); if (!r) return;
+    const body = $('guided-body');
+    const total = r.cards.length;
+    if (oracleGuided.index >= total) {
+        $('guided-progress').textContent = `已完成 ${total} 张 · 这是你的观察与牌面的回声，不是标准答案`;
+        body.innerHTML = `
+            <div class="oracle-hero"><h3>你的牌阵回声</h3><div class="q"><b>问题：</b>${r.question ? escHtml(r.question) : '（开放探索）'} · <b>侧重：</b>${escHtml(r.focus.label)}</div></div>
+            ${r.cards.map((c, i) => `<div class="guided-result"><h4>${String(i + 1).padStart(2, '0')} · ${escHtml(c.pos.label)} — ${escHtml(c.name)}${c.isReversed ? '（逆位）' : '（正位）'}</h4><div style="color:#b5acc4;font-size:11px">牌面关键词：${escHtml(c.words.join('、'))}</div><blockquote>${oracleGuided.notes[String(i)] ? escHtml(oracleGuided.notes[String(i)]) : '这一张还没有写下自己的话。可以返回上一张补充。'}</blockquote></div>`).join('')}
+            <div class="oracle-synthesis"><h4>✦ 把线索合在一起</h4>${r.paragraphs.map(p => `<p>${escHtml(p)}</p>`).join('')}</div>
+            <div class="oracle-advice"><h4>✦ 带走一个小行动</h4><ol>${r.advice.map(a => `<li>${escHtml(a)}</li>`).join('')}</ol></div>
+            <div class="guided-foot">
+                <button class="lib-btn" type="button" onclick="guidedPrev()">← 回到上一张</button>
+                <div class="right"><button class="lib-btn" type="button" onclick="guidedRestart()">重走这一轮</button><button class="lib-btn v8-primary" type="button" onclick="closeGuidedReading()">保存并收起</button></div>
+            </div>`;
+        return;
+    }
+    const c = r.cards[oracleGuided.index];
+    $('guided-progress').textContent = `第 ${oracleGuided.index + 1} / ${total} 张 · ${r.spread.name} · 先写自己的感受，再看关键词`;
+    body.innerHTML = `
+        <div class="guided-top">
+            <div class="guided-step-dots">${r.cards.map((_, i) => `<span class="guided-dot${i === oracleGuided.index ? ' active' : i < oracleGuided.index ? ' done' : ''}"></span>`).join('')}</div>
+            <span style="color:#968ba6;font-size:10px;letter-spacing:.05em">${escHtml(r.focus.label)}聚焦 · 笔记只保存在本机</span>
+        </div>
+        <div class="guided-card">
+            <img alt="${escHtml(c.name)}" src="${FRONT_URL(c.id)}" style="transform:${c.isReversed ? 'rotate(180deg)' : 'none'}" onerror="this.onerror=null;this.src=window.__fallbackCardURL('${c.id}')">
+            <div><div class="gc-name">${escHtml(c.name)}</div><div class="gc-pos">${escHtml(c.pos.label)} · ${c.isReversed ? '逆位' : '正位'}</div></div>
+        </div>
+        <div class="guided-prompt">${escHtml(c.pos.prompt)}${r.question ? `<br><span style="color:#b2a7c2;font-size:11px">围绕你的提问：${escHtml(r.question)}</span>` : ''}</div>
+        <label class="guided-label" for="guided-note">先不急着看牌义——此刻最先浮现的答案是什么？<span>1–3 句话即可，最多 600 字</span><textarea id="guided-note" class="guided-note" maxlength="600" placeholder="我注意到……我有点抗拒的是……我真正想要的是……">${escHtml(oracleGuided.notes[String(oracleGuided.index)] || '')}</textarea></label>
+        <div class="oracle-synthesis" style="margin-top:12px"><h4>再看看牌面给你的线索</h4><div class="oracle-kw" style="margin-bottom:6px">${c.words.map(w => `<span>${escHtml(w)}</span>`).join('')}</div><p style="margin:0;color:#b6acc5;font-size:11px;line-height:1.75">${escHtml(c.phase)}</p></div>
+        <div class="guided-foot">
+            <button class="lib-btn" type="button" onclick="guidedPrev()" ${oracleGuided.index === 0 ? 'disabled' : ''}>← 上一张</button>
+            <div class="right"><button class="lib-btn" type="button" onclick="closeGuidedReading()">保存退出</button><button class="lib-btn v8-primary" type="button" onclick="guidedNext()">${oracleGuided.index === total - 1 ? '查看整合 →' : '下一张 →'}</button></div>
+        </div>`;
+    const note = $('guided-note'); if (note) { note.focus(); note.setSelectionRange(note.value.length, note.value.length); }
+}
+window.openGuidedReading = () => {
+    if (!drawnCards.length) { showToast('先落定至少一张牌，再开始引导式解读。', 2600); return; }
+    window.closeDeepReading(); window.closeOracleSetup(); window.closeOfflinePack();
+    const sig = oracleReadingSignature();
+    try {
+        const saved = JSON.parse(localStorage.getItem(GUIDED_STORAGE_KEY) || 'null');
+        if (saved && saved.signature === sig && saved.notes) oracleGuided = { signature: sig, index: Number.isInteger(saved.index) ? saved.index : 0, notes: saved.notes, finished: !!saved.finished };
+        else oracleGuided = { signature: sig, index: 0, notes: {}, finished: false };
+    } catch (_) { oracleGuided = { signature: sig, index: 0, notes: {}, finished: false }; }
+    if (oracleGuided.index > drawnCards.length) oracleGuided.index = 0;
+    $('guided-modal').classList.add('active'); $('guided-modal').setAttribute('aria-hidden', 'false');
+    renderGuidedStep(); guidedSaveProgress();
+};
+window.closeGuidedReading = () => {
+    const modal = $('guided-modal'); if (!modal.classList.contains('active')) return;
+    guidedCaptureNote(); oracleGuided.finished = oracleGuided.index >= drawnCards.length; guidedSaveProgress();
+    modal.classList.remove('active'); modal.setAttribute('aria-hidden', 'true');
+};
+window.guidedNext = () => { guidedCaptureNote(); oracleGuided.index = Math.min(drawnCards.length, oracleGuided.index + 1); oracleGuided.finished = oracleGuided.index >= drawnCards.length; guidedSaveProgress(); renderGuidedStep(); };
+window.guidedPrev = () => { guidedCaptureNote(); oracleGuided.index = Math.max(0, oracleGuided.index - 1); oracleGuided.finished = false; guidedSaveProgress(); renderGuidedStep(); };
+window.guidedRestart = () => { oracleGuided.index = 0; oracleGuided.finished = false; guidedSaveProgress(); renderGuidedStep(); };
+
+/* ---------- 4) 可选离线牌面包：IndexedDB 缓存 78 张 WebP Blob ---------- */
+function base64ToBlob(b64, type = 'image/webp') {
+    const binary = atob(b64); const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type });
+}
+const OfflinePack = {
+    db: null, ready: false, _promise: null, loaded: 0,
+    openDb() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) { reject(new Error('NO_IDB')); return; }
+            const req = indexedDB.open('TarotVisionOfflinePackV8', 1);
+            req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('assets')) req.result.createObjectStore('assets'); };
+            req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error || new Error('IDB_OPEN'));
+        });
+    },
+    async ensureReady() {
+        if (this.ready) return; if (this._promise) return this._promise;
+        this._promise = (async () => {
+            try {
+                this.db = await this.openDb();
+                const record = await new Promise((resolve, reject) => { const tx = this.db.transaction('assets', 'readonly'); const req = tx.objectStore('assets').get('cards'); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+                if (record && record.cards) this.installUrls(record.cards);
+            } catch (_) { this.db = null; }
+            this.ready = true; this.updateUi();
+        })();
+        return this._promise;
+    },
+    installUrls(cards) {
+        offlineCardUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} }); offlineCardUrls.clear();
+        Object.entries(cards).forEach(([id, blob]) => { if (blob instanceof Blob) offlineCardUrls.set(id, URL.createObjectURL(blob)); });
+        this.loaded = offlineCardUrls.size;
+    },
+    updateUi() {
+        const status = $('offline-status'), remove = $('offline-remove'); if (!status) return;
+        status.classList.toggle('installed', this.loaded >= 78);
+        if (this.loaded >= 78) status.innerText = `✓ 已安装离线牌面包：${this.loaded} / 78 张名画已保存在此浏览器。断网时也会优先读取本地牌面。`;
+        else if (this.loaded > 0) status.innerText = `离线牌面包不完整：${this.loaded} / 78 张。请重新安装完整资源包。`;
+        else status.innerText = '○ 尚未安装离线牌面包：当前联网时按需读取名画，断网会显示本地星象兜底牌。核心玩法仍离线可用。';
+        if (remove) remove.disabled = this.loaded === 0;
+    },
+    applyToVisibleArtwork() {
+        renderSlots();
+        if (galleryGrid.children.length) { populateGallery(); setGalleryFilter(galleryFilter); }
+        if (cardMesh) {
+            const mesh = cardMesh, d = mesh.userData;
+            new THREE.TextureLoader().load(FRONT_URL(d.id), tex => {
+                if (cardMesh !== mesh) { tex.dispose(); return; }
+                mesh.userData.artSource = tex.image; refreshCardFace(mesh); tex.dispose();
+            }, undefined, () => {});
+        }
+    },
+    async importFile(file) {
+        const status = $('offline-status'); if (status) status.innerText = '正在读取并安装离线牌面包…';
+        try {
+            if (!file) throw new Error('未选择文件');
+            if (file.size > 30 * 1024 * 1024) throw new Error('文件过大，不像是本应用的牌面包');
+            const pack = JSON.parse(await file.text());
+            if (!pack || pack.format !== 'tarot-vision-offline-pack' || !pack.cards) throw new Error('格式不正确：请选择从本仓库 Release 下载的离线牌面包 JSON');
+            const blobs = {};
+            for (const card of TAROT_DECK) {
+                const item = pack.cards[card.id]; if (!item || !item.data) throw new Error(`资源包缺少牌面 ${card.id}（${card.name}）`);
+                blobs[card.id] = base64ToBlob(item.data, item.type || 'image/webp');
+            }
+            if (Object.keys(blobs).length !== 78) throw new Error('资源包牌面数量不是 78 张');
+            if (!this.db) this.db = await this.openDb();
+            await new Promise((resolve, reject) => { const tx = this.db.transaction('assets', 'readwrite'); tx.objectStore('assets').put({ cards: blobs, installedAt: Date.now(), version: pack.version || 1 }, 'cards'); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+            this.installUrls(blobs); this.updateUi(); this.applyToVisibleArtwork();
+            showToast(`离线牌面包已安装：78 张名画会在断网时从本机读取。`, 3600);
+        } catch (err) {
+            this.updateUi();
+            if (status) status.innerText = `安装失败：${err && err.message ? err.message : '无法读取文件'}`;
+            showToast('离线牌面包安装失败：' + (err && err.message || '文件格式不正确'), 4200);
+        }
+    },
+    async remove() {
+        if (!this.loaded) return;
+        try { if (!this.db) this.db = await this.openDb(); await new Promise((resolve, reject) => { const tx = this.db.transaction('assets', 'readwrite'); tx.objectStore('assets').delete('cards'); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); } catch (_) {}
+        offlineCardUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} }); offlineCardUrls.clear(); this.loaded = 0; this.updateUi();
+        renderSlots(); if (galleryGrid.children.length) { populateGallery(); setGalleryFilter(galleryFilter); }
+        showToast('已移除本机离线牌面包；后续名画恢复按需联网。', 2800);
+    }
+};
+window.OfflinePack = OfflinePack;
+window.openOfflinePack = async () => { window.closeOracleSetup(); await OfflinePack.ensureReady(); OfflinePack.updateUi(); $('offline-modal').classList.add('active'); $('offline-modal').setAttribute('aria-hidden', 'false'); };
+window.closeOfflinePack = () => { const modal = $('offline-modal'); if (modal) { modal.classList.remove('active'); modal.setAttribute('aria-hidden', 'true'); } };
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    for (const id of ['offline-modal', 'guided-modal', 'deep-modal', 'oracle-modal']) {
+        const modal = $(id); if (modal && modal.classList.contains('active')) {
+            if (id === 'offline-modal') window.closeOfflinePack(); else if (id === 'guided-modal') window.closeGuidedReading(); else if (id === 'deep-modal') window.closeDeepReading(); else window.closeOracleSetup();
+            e.stopPropagation(); return;
+        }
+    }
+});
+$('offline-file').addEventListener('change', async (e) => { const file = e.target.files && e.target.files[0]; if (file) await OfflinePack.importFile(file); try { e.target.value = ''; } catch (_) {} });
+OfflinePack.ensureReady().catch(() => {});
+// Read-only handles for the demo's browser regression tests / console inspection.
+Object.assign(window, { oracleActiveSpread, ORACLE_FOCUS, ORACLE_SPREADS, offlineCardUrls });
+Object.defineProperties(window, { drawnCards: { get: () => drawnCards }, oracleState: { get: () => oracleState }, oracleGuided: { get: () => oracleGuided } });
+renderSlots(); renderOracleContext(); updateActionStates();

@@ -44,6 +44,10 @@ jobs:
           cp "${{ steps.meta.outputs.asset }}" "release/tarot-vision-${{ github.ref_name }}.html"
           cp build-manifest.json "release/build-manifest-${{ github.ref_name }}.json"
           sha256sum "release/tarot-vision-${{ github.ref_name }}.html" | awk '{print $1}' > "release/tarot-vision-${{ github.ref_name }}.html.sha256"
+          if compgen -G "demo/*.json" > /dev/null; then
+            cp demo/*.json release/
+            for f in release/tarot-vision-offline-pack-*.json; do sha256sum "$f" | awk '{print $1}' > "$f.sha256"; done
+          fi
           cat "release/tarot-vision-${{ github.ref_name }}.html.sha256"
       - name: Publish GitHub Release
         env:

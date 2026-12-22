@@ -1,15 +1,15 @@
 {
   "name": "tarot-vision",
-  "version": "7.1.0",
-  "displayVersion": "7.1",
+  "version": "8.0.0-demo.1",
+  "displayVersion": "8.0-demo",
   "private": true,
   "type": "module",
-  "description": "塔罗·灵境 — 单文件离线优先塔罗应用（V7.1 AURELIA）",
-  "codename": "AURELIA",
-  "channel": "stable",
-  "releaseTag": "v7.1",
-  "releaseAsset": "versions/v7.1-aurelia.html",
-  "releaseTitle": "V7.1 AURELIA · 返回主页、曲库标签与工程化发布",
+  "description": "塔罗·灵境 — ORACLE LAB 实验 demo（牌阵提问、深度与引导解读、可选离线牌面包）",
+  "codename": "ORACLE",
+  "channel": "experimental",
+  "releaseTag": "v8.0-demo.1",
+  "releaseAsset": "demo/tarot-vision-v8.0-demo.1.html",
+  "releaseTitle": "V8.0-demo ORACLE LAB · 牌阵提问、深度与引导解读、离线牌面包（实验）",
   "license": "MIT",
   "engines": {
     "node": ">=20"
@@ -17,8 +17,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:check": "node scripts/build.mjs --check",
-    "test": "node --test tests/static.test.mjs",
-    "test:e2e": "node tests/e2e.mjs",
+    "test": "node --test tests/demo.test.mjs",
+    "test:e2e": "node tests/e2e-demo.mjs",
     "verify": "npm run build:check && npm test",
     "release:check": "node scripts/release-check.mjs"
   }
