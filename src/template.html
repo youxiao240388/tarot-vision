@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>塔罗·灵境 | Tarot Vision V8.0 (Aurelia Duet)</title>
+    <title>塔罗·灵境 | Tarot Vision V8.1 (Aurelia Duet)</title>
     
     <style>
         :root { 
@@ -47,8 +47,8 @@
         .vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: var(--gold); border-radius: 50%; cursor: pointer; transition: 0.2s; }
         .vol-slider::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 10px var(--gold); }
 
-        #bgm-select { background: rgba(0,0,0,0.4); color: #ccc; border: 1px solid #555; padding: 8px; font-size: 11px; border-radius: 6px; outline: none; font-family: inherit; width: 100%; cursor: pointer; transition: 0.3s; }
-        #bgm-select:hover { border-color: var(--gold); color: white; }
+        #bgm-select, #game-bgm-select { background: rgba(0,0,0,0.4); color: #ccc; border: 1px solid #555; padding: 8px; font-size: 11px; border-radius: 6px; outline: none; font-family: inherit; width: 100%; cursor: pointer; transition: 0.3s; }
+        #bgm-select:hover, #game-bgm-select:hover { border-color: var(--gold); color: white; }
         
         .test-btn { background: transparent; border: 1px solid #555; color: #888; padding: 4px 10px; font-size: 9px; border-radius: 4px; cursor: pointer; transition: 0.3s; }
         .test-btn:hover { border-color: var(--cursor-color); color: var(--cursor-color); background: rgba(0,255,136,0.1); }
@@ -126,6 +126,80 @@
         .gallery-card img { width: 100%; border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transition: 0.3s; }
         .gallery-card:hover img { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.2); }
         .g-card-name { font-size: 12px; color: #888; text-align: center; letter-spacing: 1px; font-weight: bold; }
+
+        /* === V8.1 全牌鉴赏 · 点击放大浏览 === */
+        #gallery-viewer {
+            position: fixed; inset: 0; z-index: 150000;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; pointer-events: none;
+            transition: opacity .32s ease, visibility .32s ease;
+        }
+        #gallery-viewer.active { opacity: 1; visibility: visible; pointer-events: auto; }
+        .gallery-viewer-backdrop {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at 46% 44%, rgba(28, 18, 48, .9), rgba(3, 3, 7, .97) 72%);
+            backdrop-filter: blur(18px);
+        }
+        .gallery-viewer-shell {
+            position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
+            gap: clamp(32px, 5vw, 76px); width: min(1180px, calc(100vw - 150px)); max-height: calc(100vh - 70px);
+            transform: scale(.965); transition: transform .42s cubic-bezier(.175, .885, .32, 1.08);
+        }
+        #gallery-viewer.active .gallery-viewer-shell { transform: scale(1); }
+        .gallery-viewer-art { margin: 0; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+        .gallery-viewer-frame {
+            position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;
+            border-radius: 15px; background: var(--frame-deep, #140d24);
+            border: 2px solid var(--frame-color, #e2b965);
+            box-shadow: 0 0 0 1px var(--frame-deep, #140d24), 0 0 0 5px var(--frame-color, #e2b965), 0 26px 70px rgba(0,0,0,.72), 0 0 56px var(--frame-glow, rgba(255,210,112,.3));
+        }
+        .gallery-viewer-frame img {
+            display: block; width: auto; height: auto; max-height: min(78vh, 820px); max-width: min(42vw, 560px);
+            object-fit: contain; border-radius: 10px; background: var(--frame-deep, #140d24); filter: var(--card-filter);
+            transition: filter .5s ease;
+        }
+        .gallery-viewer-frame img.gallery-pop { animation: galleryViewerIn .38s cubic-bezier(.2, .8, .24, 1) both; }
+        @keyframes galleryViewerIn { from { opacity: .15; transform: scale(.972); filter: var(--card-filter) brightness(1.25); } to { opacity: 1; transform: scale(1); filter: var(--card-filter); } }
+        #gallery-viewer-count { color: #9b91ac; font: 10px/1.4 Consolas, "Courier New", monospace; letter-spacing: .18em; text-align: center; }
+        .gallery-viewer-info {
+            width: min(400px, 35vw); min-width: 300px; color: #e8e2f2;
+            opacity: 0; transform: translateX(14px); transition: opacity .4s .08s ease, transform .45s .08s cubic-bezier(.2, .8, .24, 1);
+        }
+        #gallery-viewer.active .gallery-viewer-info { opacity: 1; transform: none; }
+        .gv-eyebrow { color: #b89b62; font: 10px/1.6 Consolas, "Courier New", monospace; letter-spacing: .22em; text-transform: uppercase; }
+        .gv-title {
+            margin: 12px 0 7px; color: var(--gold-soft, #f4dfa2); font-family: "Palatino Linotype", "Book Antiqua", Constantia, Georgia, "Noto Serif SC", "Songti SC", serif;
+            font-size: clamp(2.2rem, 4vw, 3.6rem); font-weight: normal; line-height: 1.18; letter-spacing: .14em;
+            text-shadow: 0 0 28px rgba(255, 210, 110, .22);
+        }
+        .gv-sub { color: #9389a5; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; }
+        .gv-rule { height: 1px; margin: 23px 0 20px; background: linear-gradient(90deg, var(--frame-color, #e2b965), rgba(var(--accent-rgb), .16) 58%, transparent); opacity: .7; }
+        .gv-meaning {
+            margin-bottom: 15px; padding: 13px 16px 14px; border-radius: 12px;
+            background: rgba(255,255,255,.028); border: 1px solid rgba(var(--accent-rgb), .15);
+        }
+        .gv-meaning span { display: block; margin-bottom: 7px; color: #c4a465; font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; }
+        .gv-meaning p { margin: 0; color: #f1e9de; font-family: "Palatino Linotype", "Book Antiqua", Constantia, Georgia, "Noto Serif SC", "Songti SC", serif; font-size: 15px; line-height: 1.78; letter-spacing: .05em; }
+        .gv-meaning.reversed { border-color: rgba(164,134,192,.2); background: rgba(128,93,170,.045); }
+        .gv-meaning.reversed span { color: #b9a5d8; }
+        .gv-meaning.reversed p { color: #d6cee2; }
+        .gv-hint { margin-top: 22px; color: #80778f; font-size: 10px; letter-spacing: .12em; line-height: 1.8; }
+        .gv-hint kbd { display: inline-block; min-width: 17px; padding: 1px 5px; margin: 0 2px; border: 1px solid rgba(var(--accent-rgb), .25); border-radius: 4px; color: #b7abc5; font: 9px Consolas, monospace; text-align: center; background: rgba(0,0,0,.24); }
+        .gallery-viewer-close {
+            position: absolute; top: 28px; right: 32px; z-index: 3; width: 46px; height: 46px;
+            border-radius: 50%; border: 1px solid rgba(var(--accent-rgb), .32); background: rgba(12, 9, 20, .72);
+            color: #d8cfb4; font-size: 25px; line-height: 1; cursor: pointer; backdrop-filter: blur(8px); transition: .25s;
+        }
+        .gallery-viewer-close:hover { color: #fff3c8; border-color: var(--gold); transform: rotate(90deg); }
+        .gallery-viewer-nav {
+            position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 52px; height: 78px;
+            border-radius: 18px; border: 1px solid rgba(var(--accent-rgb), .28); background: rgba(10, 8, 18, .56);
+            color: var(--gold-soft, #f4dfa2); font: 34px/1 Georgia, serif; cursor: pointer; backdrop-filter: blur(8px); transition: .25s;
+        }
+        .gallery-viewer-nav:hover:not(:disabled) { color: #fff5d2; border-color: var(--gold); background: rgba(var(--accent-rgb), .12); box-shadow: 0 0 26px rgba(var(--accent-rgb), .16); }
+        .gallery-viewer-nav:disabled { opacity: .22; cursor: default; }
+        .gallery-viewer-nav.prev { left: 32px; }
+        .gallery-viewer-nav.next { right: 32px; }
 
         /* === 聚焦视图 === */
         #focus-view {
@@ -209,7 +283,7 @@
 
         .left-panel-group { position: absolute; top: 25px; left: 25px; width: 240px; display: flex; flex-direction: column; gap: 15px; }
         
-        #status-box, .ctrl-btn, .cam-toggle-btn, .deck-view-btn, .close-gallery, #bgm-select, .vol-slider, .test-btn { pointer-events: auto !important; cursor: pointer; }
+        #status-box, .ctrl-btn, .cam-toggle-btn, .deck-view-btn, .close-gallery, #bgm-select, #game-bgm-select, .vol-slider, .test-btn, .gallery-card, .gallery-viewer-close, .gallery-viewer-nav { pointer-events: auto !important; cursor: pointer; }
         
         #status-box { pointer-events: auto; }
         .badge { background: rgba(255, 215, 0, 0.05); border: 1px solid var(--gold); color: var(--gold); padding: 5px 15px; border-radius: 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; display: inline-block; backdrop-filter: blur(5px); }
@@ -281,6 +355,11 @@
         }
         .ctrl-btn:disabled { opacity: .38; cursor: default; pointer-events: none !important; }
         .ctrl-btn.is-busy { color: #ffd980; border-color: #ffd980; opacity: .86; }
+        /* V8.1 · 抽卡界面内的内置声景切换 */
+        .ingame-bgm { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+        .ingame-bgm label { color: #b8a98a; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; padding-left: 2px; }
+        #game-bgm-select { padding: 6px 7px; font-size: 10px; border-color: rgba(var(--accent-rgb), .28); background: rgba(8, 7, 14, .65); color: #d6cadc; }
+        #game-bgm-select:hover, #game-bgm-select:focus { border-color: var(--gold); color: #fff4d0; }
 
         /* 鼠标/触控也拥有一等公民的聚焦入口 */
         .spread-trigger {
@@ -697,6 +776,76 @@
         .offline-actions .lib-add input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
         .offline-foot { margin-top: 13px; color: #898197; font-size: 10px; line-height: 1.7; }
         #offline-current-note { color: #d7bb8b; }
+        /* ===== V8.1 · 燃尽旧牌：卡面被火线蚀去，所卜文字随星尘上升消散 ===== */
+        .focus-card-item.burning img {
+            animation: focusCardDissolve 5s forwards cubic-bezier(.25, .46, .45, .94) !important;
+            will-change: clip-path, filter, opacity;
+        }
+        .focus-card-item.burning {
+            background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+        }
+        .focus-card-item.burning .focus-label { animation: focusLabelBurn 1.9s ease-in forwards; }
+        @keyframes focusLabelBurn {
+            0% { opacity: 1; filter: blur(0); }
+            32% { opacity: .82; filter: blur(0); letter-spacing: .24em; text-shadow: 0 0 16px rgba(255, 172, 80, .85); }
+            100% { opacity: 0; filter: blur(3px); transform: translateY(-26px); letter-spacing: .34em; text-shadow: 0 0 24px rgba(255, 133, 54, .8); }
+        }
+        #focus-view.burning-release .focus-backdrop { background: rgba(4, 3, 10, .52); }
+        @keyframes focusCardDissolve {
+            0%   { clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 88% 100%, 76% 100%, 64% 100%, 52% 100%, 40% 100%, 28% 100%, 16% 100%, 5% 100%, 0% 100%); filter: brightness(1) saturate(1); }
+            18%  { clip-path: polygon(0% 0%, 100% 0%, 100% 92%, 88% 85%, 76% 94%, 64% 82%, 52% 92%, 40% 80%, 28% 93%, 16% 86%, 5% 94%, 0% 87%); filter: brightness(1.28) sepia(.2) saturate(1.28) drop-shadow(0 0 22px rgba(255,194,92,.72)); }
+            45%  { clip-path: polygon(0% 0%, 100% 0%, 100% 60%, 88% 46%, 76% 62%, 64% 40%, 52% 54%, 40% 37%, 28% 58%, 16% 43%, 5% 61%, 0% 50%); filter: brightness(1.1) sepia(.58) saturate(1.32) hue-rotate(-10deg) drop-shadow(0 0 18px rgba(255,159,74,.48)); }
+            72%  { clip-path: polygon(0% 0%, 100% 0%, 100% 25%, 88% 11%, 76% 29%, 64% 7%, 52% 21%, 40% 4%, 28% 25%, 16% 9%, 5% 23%, 0% 15%); filter: brightness(.84) sepia(.86) saturate(1.12) blur(.6px) drop-shadow(0 0 11px rgba(255,136,69,.3)); }
+            100% { clip-path: polygon(0% 0%, 100% 0%, 100% 0%, 88% 0%, 76% 0%, 64% 0%, 52% 0%, 40% 0%, 28% 0%, 16% 0%, 5% 0%, 0% 0%); filter: brightness(.35) sepia(1) blur(3px); }
+        }
+        .drawn-card-slot.purifying img {
+            animation: slotCardDissolve 3.3s forwards cubic-bezier(.25, .46, .45, .94) !important;
+            will-change: clip-path, filter, opacity;
+        }
+        @keyframes slotCardDissolve {
+            0%   { clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 84% 100%, 68% 100%, 52% 100%, 36% 100%, 20% 100%, 0% 100%); opacity: 1; filter: brightness(1); }
+            28%  { clip-path: polygon(0% 0%, 100% 0%, 100% 90%, 84% 78%, 68% 92%, 52% 74%, 36% 90%, 20% 79%, 0% 88%); opacity: 1; filter: brightness(1.3) sepia(.28) saturate(1.22) drop-shadow(0 0 8px rgba(255,195,93,.7)); }
+            66%  { clip-path: polygon(0% 0%, 100% 0%, 100% 42%, 84% 24%, 68% 40%, 52% 18%, 36% 38%, 20% 22%, 0% 36%); opacity: .88; filter: brightness(.94) sepia(.76) saturate(1.12) blur(.6px) drop-shadow(0 0 6px rgba(255,148,68,.36)); }
+            100% { clip-path: polygon(0% 0%, 100% 0%, 100% 0%, 84% 0%, 68% 0%, 52% 0%, 36% 0%, 20% 0%, 0% 0%); opacity: 0; filter: brightness(.4) sepia(1) blur(3px); }
+        }
+        .log-item.purifying {
+            opacity: 0; transform: translateX(-8px) translateY(-5px); color: #ffe3a6; filter: blur(1.8px);
+            text-shadow: 0 0 14px rgba(255, 171, 82, .85);
+            transition: opacity 2.6s ease, transform 2.6s ease, filter 2.6s ease, color 2.6s ease;
+        }
+        #burn-fate-layer { position: fixed; inset: 0; z-index: 210000; pointer-events: none; overflow: hidden; }
+        .burn-fate-head {
+            position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+            color: rgba(255, 225, 165, .7); font: 10px/1.4 Consolas, "Courier New", monospace; letter-spacing: .55em;
+            text-shadow: 0 0 18px rgba(255, 160, 72, .65); white-space: nowrap;
+            animation: burnFateHead 4.5s ease-out both;
+        }
+        @keyframes burnFateHead {
+            0% { opacity: 0; letter-spacing: .3em; filter: blur(4px); }
+            16%, 46% { opacity: 1; letter-spacing: .55em; filter: blur(0); }
+            100% { opacity: 0; letter-spacing: .92em; filter: blur(3px); }
+        }
+        .burn-fate {
+            position: absolute; left: var(--x); top: var(--y); width: min(410px, 32vw); box-sizing: border-box; text-align: center;
+            display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 0;
+            padding: 11px 14px 13px; border-radius: 22px;
+            background: radial-gradient(ellipse at center, rgba(9, 5, 15, .62) 0%, rgba(9, 5, 15, .3) 58%, rgba(9, 5, 15, 0) 78%);
+            transform: translate(-50%, -50%) scale(.92);
+            animation: burnFateRise 4.5s cubic-bezier(.22, .72, .32, 1) var(--delay, 0s) both;
+        }
+        .burn-fate-name { color: #f8d88d; font-size: 11px; letter-spacing: .2em; text-shadow: 0 0 16px rgba(255, 165, 76, .7); }
+        .burn-fate-word {
+            color: #fff1d2; font-family: "Palatino Linotype", "Book Antiqua", Constantia, Georgia, "Noto Serif SC", "Songti SC", serif;
+            font-size: clamp(17px, 1.55vw, 25px); line-height: 1.65; letter-spacing: .12em;
+            text-shadow: 0 2px 5px rgba(11, 6, 2, .96), 0 0 14px rgba(255, 166, 76, .85), 0 0 38px rgba(255, 112, 44, .5), 0 0 4px rgba(255, 232, 184, .85);
+        }
+        @keyframes burnFateRise {
+            0% { opacity: 0; transform: translate(-50%, -42%) scale(.9); filter: blur(4px); }
+            14% { opacity: 1; filter: blur(0); }
+            38% { opacity: 1; transform: translate(calc(-50% + var(--drift) * .28), calc(-50% - var(--rise) * .34)) scale(1); }
+            72% { opacity: .72; filter: blur(.5px); }
+            100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), calc(-50% - var(--rise))) scale(1.035); filter: blur(4px); letter-spacing: .24em; }
+        }
         @media (max-height: 720px) {
             .v7-dialog-head { padding-top: 17px; padding-bottom: 9px; }
             .v7-dialog-body { padding-bottom: 17px; }
@@ -718,6 +867,11 @@
             #card-display { width: min(520px, calc(100vw - 80px)); bottom: 14px; }
             .focus-reset { right: 50%; transform: translateX(50%); bottom: 16px; }
             .focus-tip { margin-bottom: 46px; }
+            .gallery-viewer-shell { gap: 26px; width: calc(100vw - 116px); }
+            .gallery-viewer-info { width: min(320px, 36vw); min-width: 220px; }
+            .gallery-viewer-nav.prev { left: 12px; }
+            .gallery-viewer-nav.next { right: 12px; }
+            .gallery-viewer-close { top: 18px; right: 18px; }
         }
     </style>
 </head>
@@ -772,7 +926,7 @@
     </div>
     <div class="title-group">
         <h1 class="main-title">塔罗 · 灵境</h1>
-        <p class="sub-title">TAROT VISION V8.0 · AURELIA DUET</p>
+        <p class="sub-title">TAROT VISION V8.1 · AURELIA DUET</p>
         <button type="button" id="start-deck-pill" class="start-deck-pill" onclick="openAppearance()" title="切换塔罗牌组与外观">⚜ 当前牌组 · <b>灵境韦特</b><span>切换</span></button>
     </div>
     
@@ -797,6 +951,35 @@
         <button class="close-gallery" onclick="toggleGallery()">×</button>
     </div>
     <div class="gallery-content" id="gallery-grid"></div>
+</div>
+
+<!-- V8.1 · 全牌鉴赏大图浏览（点击任意牌放大；过滤后仅翻阅当前分组） -->
+<div id="gallery-viewer" role="dialog" aria-modal="true" aria-labelledby="gallery-viewer-title" aria-hidden="true">
+    <div class="gallery-viewer-backdrop" onclick="closeGalleryViewer()"></div>
+    <button type="button" class="gallery-viewer-close" onclick="closeGalleryViewer()" aria-label="关闭大图浏览">×</button>
+    <button type="button" class="gallery-viewer-nav prev" id="gallery-viewer-prev" onclick="stepGalleryViewer(-1)" aria-label="上一张牌">‹</button>
+    <button type="button" class="gallery-viewer-nav next" id="gallery-viewer-next" onclick="stepGalleryViewer(1)" aria-label="下一张牌">›</button>
+    <div class="gallery-viewer-shell">
+        <figure class="gallery-viewer-art">
+            <div class="gallery-viewer-frame"><img id="gallery-viewer-img" alt="塔罗牌大图" draggable="false"></div>
+            <figcaption id="gallery-viewer-count">01 / 78</figcaption>
+        </figure>
+        <div class="gallery-viewer-info">
+            <div class="gv-eyebrow" id="gallery-viewer-group">大阿卡纳 · MAJOR ARCANA</div>
+            <h2 class="gv-title" id="gallery-viewer-title">愚者</h2>
+            <div class="gv-sub" id="gallery-viewer-sub">0 · THE FOOL</div>
+            <div class="gv-rule"></div>
+            <div class="gv-meaning">
+                <span>正位 · Upright</span>
+                <p id="gallery-viewer-up"></p>
+            </div>
+            <div class="gv-meaning reversed">
+                <span>逆位 · Reversed</span>
+                <p id="gallery-viewer-rev"></p>
+            </div>
+            <div class="gv-hint"><kbd>←</kbd><kbd>→</kbd> 翻阅当前分组 · <kbd>Esc</kbd> 返回全牌鉴赏 · 点击暗处关闭</div>
+        </div>
+    </div>
 </div>
 
 <!-- 3. 背景系统 (完美回归) -->
@@ -828,6 +1011,16 @@
             <div id="mode-tag" class="badge">灵机凝聚中…</div>
             <button id="input-toggle" class="ctrl-btn" onclick="switchInput()">✋ 开启手势追踪（可选）</button>
             <button id="reset-btn" class="ctrl-btn reset-btn" onclick="requestReset()" disabled title="清空牌阵与日志，重新抽取">↺ 重新洗牌</button>
+            <div class="ingame-bgm">
+                <label for="game-bgm-select">♪ 声景 BGM · 抽卡中也可切换</label>
+                <select id="game-bgm-select" onchange="changeBGM(this)" aria-label="切换抽卡界面的背景音乐">
+                    <option value="temple">✦ 星夜神殿 · 竖琴与星铃</option>
+                    <option value="moon">☾ 月影回廊 · 空灵长音</option>
+                    <option value="dawn">✧ 晨曦圣所 · 清亮拨弦</option>
+                    <option value="library">♫ 我的曲库 · 本地音乐</option>
+                    <option value="silence">○ 静夜 · 仅保留音效</option>
+                </select>
+            </div>
             <div class="mini-actions">
                 <button id="home-btn" class="ctrl-btn" onclick="returnHome()" title="收起牌局并返回主页（H）；摄像头停止，进度保留">⌂ 主页</button>
                 <button id="library-btn" class="ctrl-btn" onclick="openAudioLibrary()" title="本地背景音乐曲库">♫ 本地曲库</button>

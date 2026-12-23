@@ -90,9 +90,9 @@ try {
   const gameUrl = pathToFileURL(path.join(root, 'index.html')).href;
   await browser.send('Page.navigate', { url: gameUrl });
   await browser.waitFor('document.readyState === "complete" && typeof Playlist === "object" && Playlist.ready && typeof applyDeck === "function"', 15000, 'V8 ready');
-  console.log('V8.0 AURELIA DUET · multi-deck + offline pack E2E');
+  console.log('V8.1 AURELIA DUET · multi-deck + offline pack E2E');
 
-  assert.match(await browser.eval('document.title'), /V8\.0/);
+  assert.match(await browser.eval('document.title'), /V8\.1/);
   assert.equal(await browser.eval('document.documentElement.dataset.deck'), 'rws');
   assert.match(await browser.eval('document.getElementById("start-deck-pill").textContent'), /当前牌组.*灵境韦特.*切换/);
   assert.equal(await browser.eval('document.querySelectorAll(".tarot-deck-opt").length'), 2);

@@ -580,13 +580,26 @@ window.updateVolumes = () => {
     }
 };
 
+function syncBgmSelectors(mode) {
+    for (const id of ['bgm-select', 'game-bgm-select']) {
+        const sel = $(id);
+        if (sel && sel.value !== mode) sel.value = mode;
+    }
+}
+
 window.changeBGM = (selectEl) => {
     const mode = selectEl.value;
+    const fromGame = selectEl.id === 'game-bgm-select';
     sessionPaused = false;
     writeVisualSetting('tarotVision.bgmMode', mode);
+    syncBgmSelectors(mode);
     AudioEngine.init();
     AudioEngine.setVolumes($('vol-bgm').value, $('vol-sfx').value);
-    activateBgmMode(mode);
+    activateBgmMode(mode, fromGame).catch(() => {});
+    if (fromGame && mode !== 'library') {
+        const label = mode === 'silence' ? '静夜 · 仅保留交互音效' : (AudioEngine.BGM_CONFIGS[mode] || {}).label || mode;
+        showToast(`抽卡声景已切换 · ${label}`, 2200);
+    }
 };
 
 /* =====================================================================
@@ -867,7 +880,7 @@ const Playlist = {
         AudioEngine.stopBgm();
         AudioEngine.bgmMode = 'library';
         writeVisualSetting('tarotVision.bgmMode', 'library');
-        const sel = $('bgm-select'); if (sel.value !== 'library') sel.value = 'library';
+        syncBgmSelectors('library');
         this.currentId = track.id;
         const resumeAt = this._restorePendingId === track.id ? this._restorePendingTime : 0;
         this._restorePendingId = ''; this._restorePendingTime = 0;
@@ -922,7 +935,7 @@ const Playlist = {
             try {
                 const ctx = AudioEngine.init();
                 if (ctx && ctx.state === 'suspended') await ctx.resume().catch(() => {});
-                if (AudioEngine.bgmMode !== 'library') { AudioEngine.stopBgm(); AudioEngine.bgmMode = 'library'; $('bgm-select').value = 'library'; }
+                if (AudioEngine.bgmMode !== 'library') { AudioEngine.stopBgm(); AudioEngine.bgmMode = 'library'; syncBgmSelectors('library'); }
                 await audio.play(); this.playing = true; this.updateNow(); this.updateControls(); updateBgmStatus('library');
             } catch (err) { this.playing = false; this.updateNow(); this.updateControls(); }
         } else {
@@ -1230,7 +1243,7 @@ function updateBgmStatus(mode) {
 async function activateBgmMode(mode, announce = false) {
     const ctx = AudioEngine.init();
     if (!ctx) { showToast('此浏览器不支持 Web Audio。', 2800); return; }
-    const sel = $('bgm-select'); if (sel.value !== mode) sel.value = mode;
+    syncBgmSelectors(mode);
     if (mode === 'library') {
         AudioEngine.stopBgm(); AudioEngine.bgmMode = 'library';
         await Playlist.ensureReady();
@@ -1743,6 +1756,15 @@ function populateGallery() {
         const cardDiv = document.createElement('div');
         cardDiv.className = 'gallery-card';
         cardDiv.dataset.group = card.arcana === 'major' ? 'major' : card.suit;
+        cardDiv.dataset.cardId = card.id;
+        cardDiv.tabIndex = 0;
+        cardDiv.setAttribute('role', 'button');
+        cardDiv.setAttribute('aria-label', '放大浏览：' + card.name);
+        cardDiv.title = '点击放大浏览';
+        cardDiv.addEventListener('click', () => openGalleryViewer(card.id));
+        cardDiv.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGalleryViewer(card.id); }
+        });
         const img = document.createElement('img');
         img.alt = card.name + ' 塔罗牌';
         img.loading = 'lazy'; img.decoding = 'async';
@@ -1762,16 +1784,92 @@ window.toggleGallery = () => {
         if (galleryGrid.children.length === 0) populateGallery();
         gal.classList.add('active');
     } else {
+        closeGalleryViewer();
         gal.classList.remove('active');
     }
 };
 let galleryFilter = 'all';
 window.setGalleryFilter = (filter) => {
+    closeGalleryViewer();
     galleryFilter = ['all', 'major', 'wands', 'cups', 'swords', 'pentacles'].includes(filter) ? filter : 'all';
     document.querySelectorAll('.gallery-filter').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === galleryFilter));
     document.querySelectorAll('.gallery-card').forEach(card => card.classList.toggle('filtered-out', galleryFilter !== 'all' && card.dataset.group !== galleryFilter));
     const scroller = document.querySelector('.gallery-content');
     if (scroller) scroller.scrollTop = 0;
+};
+
+/* ---------- V8.1 · 全牌鉴赏大图浏览：点击放大 / 当前分组内前后翻阅 ---------- */
+const GALLERY_SUIT_EN = { wands: 'WANDS', cups: 'CUPS', swords: 'SWORDS', pentacles: 'PENTACLES' };
+const GALLERY_RANK_EN = { ac: 'ACE', '02': 'TWO', '03': 'THREE', '04': 'FOUR', '05': 'FIVE', '06': 'SIX', '07': 'SEVEN', '08': 'EIGHT', '09': 'NINE', '10': 'TEN', pa: 'PAGE', kn: 'KNIGHT', qu: 'QUEEN', ki: 'KING' };
+const GALLERY_ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+let galleryViewerIndex = 0;
+let galleryViewerList = [];
+
+function galleryViewerIsOpen() {
+    const el = $('gallery-viewer');
+    return !!(el && el.classList.contains('active'));
+}
+function currentGalleryViewerCards() {
+    return TAROT_DECK.filter(card => galleryFilter === 'all' || (card.arcana === 'major' ? 'major' : card.suit) === galleryFilter);
+}
+function galleryCardMeta(card) {
+    if (card.arcana === 'major') {
+        return {
+            group: '大阿卡纳 · MAJOR ARCANA',
+            sub: GALLERY_ROMAN[card.rank] + ' · ' + MAJOR_FILES[card.rank].replaceAll('_', ' ').toUpperCase()
+        };
+    }
+    return {
+        group: card.suitName + ' · ' + GALLERY_SUIT_EN[card.suit],
+        sub: GALLERY_RANK_EN[card.id.slice(2)] + ' OF ' + GALLERY_SUIT_EN[card.suit]
+    };
+}
+function renderGalleryViewer() {
+    if (!galleryViewerList.length) return;
+    galleryViewerIndex = (galleryViewerIndex + galleryViewerList.length) % galleryViewerList.length;
+    const card = galleryViewerList[galleryViewerIndex];
+    const meta = galleryCardMeta(card);
+    $('gallery-viewer-group').innerText = meta.group;
+    $('gallery-viewer-title').innerText = card.name;
+    $('gallery-viewer-sub').innerText = meta.sub;
+    $('gallery-viewer-up').innerText = card.up;
+    $('gallery-viewer-rev').innerText = card.rev;
+    $('gallery-viewer-count').innerText = `${String(galleryViewerIndex + 1).padStart(2, '0')} / ${String(galleryViewerList.length).padStart(2, '0')} · ${currentDeckDef().name}`;
+    const prev = $('gallery-viewer-prev'), next = $('gallery-viewer-next');
+    const single = galleryViewerList.length <= 1;
+    if (prev) prev.disabled = single;
+    if (next) next.disabled = single;
+    const img = $('gallery-viewer-img');
+    img.onerror = () => {
+        const fb = fallbackFrontURL(card);
+        if (fb && img.src !== fb) { img.onerror = null; img.dataset.fallback = '1'; img.src = fb; }
+    };
+    img.dataset.fallback = '';
+    img.alt = card.name + ' 塔罗牌 · 大图';
+    img.src = FRONT_URL(card.id);
+    img.classList.remove('gallery-pop');
+    void img.offsetWidth;
+    img.classList.add('gallery-pop');
+}
+window.openGalleryViewer = (cardId) => {
+    const list = currentGalleryViewerCards();
+    if (!list.length) return;
+    galleryViewerList = list;
+    const idx = list.findIndex(card => card.id === cardId);
+    galleryViewerIndex = idx >= 0 ? idx : 0;
+    renderGalleryViewer();
+    const viewer = $('gallery-viewer');
+    viewer.classList.add('active'); viewer.setAttribute('aria-hidden', 'false');
+};
+window.stepGalleryViewer = (delta) => {
+    if (!galleryViewerIsOpen() || galleryViewerList.length <= 1) return;
+    galleryViewerIndex += delta;
+    renderGalleryViewer();
+};
+window.closeGalleryViewer = () => {
+    const viewer = $('gallery-viewer');
+    if (!viewer || !viewer.classList.contains('active')) return;
+    viewer.classList.remove('active'); viewer.setAttribute('aria-hidden', 'true');
 };
 
 /* =====================================================================
@@ -2089,6 +2187,24 @@ function createMarseilleBackTexture() {
 function createActiveBackTexture() { return currentDeck === 'marseille' ? createMarseilleBackTexture() : createBackTexture(SCENE_THEMES[currentScene].back); }
 let backTexture = createActiveBackTexture();
 
+// V8.1 · 燃尽消逝共用的火焰侵蚀场：粗颗粒 + 中粒度 + 细粒 + 自下而上火线。
+const BURN_DISSOLVE_GLSL = `
+    float burnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+    float burnNoise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(burnHash(i), burnHash(i + vec2(1.0, 0.0)), f.x), mix(burnHash(i + vec2(0.0, 1.0)), burnHash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float burnPattern(vec2 p) {
+        float coarse = burnNoise(p * vec2(4.6, 8.2) + vec2(2.3, 7.1));
+        float mid = burnNoise(p * vec2(11.0, 19.0) + vec2(8.7, 1.9));
+        float fine = burnNoise(p * vec2(28.0, 47.0) + vec2(4.1, 9.3));
+        float grain = coarse * 0.56 + mid * 0.31 + fine * 0.13;
+        float bottomRise = (1.0 - p.y) * 0.48;
+        float edgeNibble = pow(abs(p.x - 0.5) * 2.0, 3.0) * 0.18;
+        return grain * 0.64 + bottomRise + edgeNibble;
+    }
+`;
+
 // 全息鎏金：普通金线柔和反光，极亮处才泛出虹彩，避免盖掉牌背新纹样。
 const HOLO_VERTEX_SHADER = `
     varying vec2 vUv;
@@ -2105,9 +2221,11 @@ const HOLO_VERTEX_SHADER = `
 const HOLO_FRAGMENT_SHADER = `
     uniform sampler2D map;
     uniform float uOpacity;
+    uniform float uDissolve;
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vViewPosition;
+    ${BURN_DISSOLVE_GLSL}
     vec3 spectral(float t) {
         vec3 a = vec3(0.5, 0.5, 0.5);
         vec3 b = vec3(0.5, 0.5, 0.5);
@@ -2117,6 +2235,10 @@ const HOLO_FRAGMENT_SHADER = `
     }
     void main() {
         vec4 texColor = texture2D(map, vUv);
+        float burnField = burnPattern(vUv);
+        float burnThreshold = uDissolve * 1.42 - 0.10;
+        if (uDissolve > 0.0001 && burnField < burnThreshold) discard;
+        float burnEdge = uDissolve > 0.0001 ? 1.0 - smoothstep(burnThreshold, burnThreshold + 0.085, burnField) : 0.0;
         vec3 viewDir = normalize(vViewPosition);
         vec3 normal = normalize(vNormal);
         float fresnel = abs(dot(viewDir, normal));
@@ -2126,6 +2248,7 @@ const HOLO_FRAGMENT_SHADER = `
         float sheen = isGold * 0.72 * (1.0 - fresnel * 0.55);
         vec3 foil = texColor.rgb + holoColor * 0.17 * sheen;
         vec3 finalColor = mix(texColor.rgb * 0.96, foil, sheen);
+        finalColor = mix(finalColor, vec3(1.0, 0.62, 0.22), min(1.0, burnEdge * 1.12));
         gl_FragColor = vec4(finalColor, uOpacity);
     }
 `;
@@ -2250,6 +2373,29 @@ function disposeCardMesh(mesh) {
     });
 }
 
+/* V8.1 · 给主牌正面注入可燃烧消逝的材质：噪声蚀孔、向上蔓延的火线、余烬亮边。
+   普通状态下 uDissolve=0，完全不改变任何牌面；燃尽时由 updateBurningMesh 推进。 */
+function installBurnDissolveMaterial(material) {
+    const uniforms = { uDissolve: { value: 0 } };
+    material.userData.burnUniforms = uniforms;
+    material.onBeforeCompile = (shader) => {
+        shader.uniforms.uDissolve = uniforms.uDissolve;
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec2 vBurnUv;')
+            .replace('#include <uv_vertex>', '#include <uv_vertex>\nvBurnUv = uv;');
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform float uDissolve;\nvarying vec2 vBurnUv;\n' + BURN_DISSOLVE_GLSL)
+            .replace('#include <map_fragment>', '#include <map_fragment>\n' +
+                'float burnField = burnPattern(vBurnUv);\n' +
+                'float burnThreshold = uDissolve * 1.42 - 0.10;\n' +
+                'if (uDissolve > 0.0001 && burnField < burnThreshold) discard;\n' +
+                'float burnEdge = uDissolve > 0.0001 ? 1.0 - smoothstep(burnThreshold, burnThreshold + 0.085, burnField) : 0.0;\n' +
+                'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.55, 0.16), min(1.0, burnEdge * 0.95));\n')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.46, 0.12) * burnEdge * 1.75;');
+    };
+    material.customProgramCacheKey = () => 'tarotBurnDissolve-v81';
+}
+
 function refreshCardFace(mesh) {
     if (!mesh || !mesh.userData || !mesh.userData.frontMaterial) return;
     const d = mesh.userData, def = CARD_STYLE_DEFS[currentCardStyle] || CARD_STYLE_DEFS.aurum;
@@ -2300,8 +2446,9 @@ function spawnCard() {
         metalness: isMarseille ? 0.03 : currentCardStyle === 'vellum' ? 0.06 : currentCardStyle === 'lunar' ? 0.18 : 0.12,
         alphaTest: 0.32, transparent: false
     });
+    installBurnDissolveMaterial(frontMaterial);
     const holoMaterial = new THREE.ShaderMaterial({
-        uniforms: { map: { value: backTexture }, uOpacity: { value: 1 } },
+        uniforms: { map: { value: backTexture }, uOpacity: { value: 1 }, uDissolve: { value: 0 } },
         vertexShader: HOLO_VERTEX_SHADER,
         fragmentShader: HOLO_FRAGMENT_SHADER,
         transparent: true
@@ -2534,6 +2681,41 @@ function updateCursorVisual(x, y, active, mode) {
     }
 }
 
+/* V8.1 · 「所卜皆化星尘」：让已经落定的预言文字随燃尽旧牌一起升腾、散成光尘。 */
+function spawnFateRelease(cards) {
+    if (!cards || !cards.length) return;
+    const old = document.getElementById('burn-fate-layer');
+    if (old) old.remove();
+    const layer = document.createElement('div');
+    layer.id = 'burn-fate-layer'; layer.setAttribute('aria-hidden', 'true');
+    const head = document.createElement('div');
+    head.className = 'burn-fate-head'; head.innerText = '所卜 · 皆化星尘';
+    layer.appendChild(head);
+    const n = cards.length;
+    const span = Math.min(70, Math.max(0, n - 1) * 22);
+    cards.forEach((card, i) => {
+        const el = document.createElement('div');
+        el.className = 'burn-fate';
+        const x = n === 1 ? 50 : 50 - span / 2 + (span * i) / (n - 1);
+        const y = n === 1 ? 42 : 42 + Math.sin(i * 2.1 + .4) * 4.2;
+        el.style.setProperty('--x', x.toFixed(1) + '%');
+        el.style.setProperty('--y', y.toFixed(1) + '%');
+        el.style.setProperty('--drift', (Math.sin(i * 1.7 + .6) * 34).toFixed(0) + 'px');
+        el.style.setProperty('--rise', (188 + i * 19).toFixed(0) + 'px');
+        el.style.setProperty('--delay', (0.2 + i * 0.34).toFixed(2) + 's');
+        const name = document.createElement('span');
+        name.className = 'burn-fate-name';
+        name.innerText = `${card.name} · ${card.isReversed ? '逆位' : '正位'}`;
+        const word = document.createElement('span');
+        word.className = 'burn-fate-word';
+        word.innerText = card.isReversed ? card.rev : card.up;
+        el.append(name, word);
+        layer.appendChild(el);
+    });
+    document.body.appendChild(layer);
+    setTimeout(() => { if (layer.isConnected) layer.remove(); }, 5600);
+}
+
 function triggerBurnReset() {
     if (isBurning) return;
     isBurning = true;
@@ -2543,11 +2725,16 @@ function triggerBurnReset() {
     clearTimeout(resetTimer); resetTimer = null;
     AudioEngine.playBurn();
     createSacredFire();
+    // 已翻开的当前牌（若尚未落定）也属于这一刻的「所卜」；牌背状态的新牌不剧透、不列入。
+    const fateCards = drawnCards.slice(0, 3);
+    if (isGrabbing && cardMesh && cardMesh.userData && !fateCards.some(c => c.id === cardMesh.userData.id)) fateCards.unshift({ ...cardMesh.userData });
+    spawnFateRelease(fateCards);
     updateActionStates();
     const view = $('focus-view');
     const focusActive = view.classList.contains('active');
     const tip = document.querySelector('.focus-tip');
     if (focusActive) {
+        view.classList.add('burning-release');
         document.querySelectorAll('.focus-card-item').forEach(el => el.classList.add('burning'));
         if (tip) tip.style.opacity = '0';
     }
@@ -2583,6 +2770,7 @@ function triggerBurnReset() {
         isBurning = false;
         if (inputMode === 'HAND' && isVisionStarted) setModeTag(handPresent ? '灵境：已连接' : '灵境：寻印中…');
         hideFocusView(true, true);
+        view.classList.remove('burning-release');
         if (tip) { tip.style.opacity = '1'; tip.innerText = FOCUS_TIP_DEFAULT; tip.style.color = ''; }
         updateActionStates();
         AudioEngine.playRebirth();
@@ -2628,12 +2816,12 @@ function isUiTarget(target) {
 function focusIsOpen() { return $('focus-view').classList.contains('active'); }
 function galleryIsOpen() { return $('deck-gallery').classList.contains('active'); }
 function modalIsOpen() { return !!document.querySelector('.v7-modal.active'); }
-function pointerOverlayIsOpen() { return focusIsOpen() || galleryIsOpen() || modalIsOpen(); }
+function pointerOverlayIsOpen() { return focusIsOpen() || galleryIsOpen() || galleryViewerIsOpen() || modalIsOpen(); }
 
 /* V7.2：鼠标模式下，自定义光环只在牌桌画面上使用；进入选项弹窗/曲库/鉴赏/聚焦时
    恢复系统指针（弹窗背景、文字、滑杆都能看到鼠标），关闭后自动回到牌桌光环。 */
 function syncCursorMode() {
-    const nativePointer = !isVisionStarted || modalIsOpen() || galleryIsOpen() || (focusIsOpen() && inputMode === 'MOUSE');
+    const nativePointer = !isVisionStarted || modalIsOpen() || galleryIsOpen() || galleryViewerIsOpen() || (focusIsOpen() && inputMode === 'MOUSE');
     document.body.classList.toggle('native-cursor', nativePointer);
     document.body.style.cursor = nativePointer ? 'default' : 'none';
     if (nativePointer) {
@@ -3267,6 +3455,10 @@ window.addEventListener('resize', () => {
 document.addEventListener('keydown', (e) => {
     const typing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]');
     if (typing) return;
+    if (galleryViewerIsOpen()) {
+        if (e.key === 'Escape') { e.preventDefault(); window.closeGalleryViewer(); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); window.stepGalleryViewer(e.key === 'ArrowLeft' ? -1 : 1); return; }
+    }
     if ((e.key === 'h' || e.key === 'H') && isVisionStarted && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if ($('appearance-modal').classList.contains('active') || $('audio-modal').classList.contains('active')) return;
         e.preventDefault(); window.returnHome(); return;
@@ -3294,23 +3486,27 @@ window.addEventListener('beforeunload', () => {
 applyScene(currentScene, { persist: false, silent: true, skipBack: true });
 applyCardStyle(currentCardStyle, { persist: false, silent: true, skipRender: true });
 applyComfort({ persist: false, silent: true });
-$('bgm-select').value = readVisualSetting('tarotVision.bgmMode', 'temple', ['temple', 'moon', 'dawn', 'library', 'silence']);
+syncBgmSelectors(readVisualSetting('tarotVision.bgmMode', 'temple', ['temple', 'moon', 'dawn', 'library', 'silence']));
 updateActionStates();
 
 function updateBurningMesh(now) {
     if (!burningMesh) return;
     const elapsed = Math.max(0, (now - burningStart) / 1000);
     const k = clamp(elapsed / 2.8, 0, 1);
+    const dissolve = clamp(elapsed / 2.35, 0, 1);
     const eased = k * k * (3 - 2 * k);
     burningMesh.position.y = burningOriginY + eased * 1.05;
     burningMesh.position.x += (0 - burningMesh.position.x) * 0.028;
     burningMesh.rotation.y = burningOriginRotY + eased * 0.2;
     burningMesh.rotation.z = burningOriginRotZ + Math.sin(k * Math.PI) * 0.045;
     burningMesh.scale.setScalar(1 + eased * 0.085);
-    const fade = Math.max(0, 1 - Math.pow(k, 1.65));
+    // V8.1：保留牌面到火线蚀穿的大部分时刻，只在末尾淡出；真正消失由噪声火线完成。
+    const fade = Math.max(0, 1 - Math.pow(k, 3.4));
     (Array.isArray(burningMesh.material) ? burningMesh.material : [burningMesh.material]).forEach(mat => {
         if (mat.uniforms && mat.uniforms.uOpacity) mat.uniforms.uOpacity.value = fade;
         else mat.opacity = fade;
+        if (mat.uniforms && mat.uniforms.uDissolve) mat.uniforms.uDissolve.value = dissolve;
+        if (mat.userData && mat.userData.burnUniforms && mat.userData.burnUniforms.uDissolve) mat.userData.burnUniforms.uDissolve.value = dissolve;
         if (mat.emissive) mat.emissiveIntensity = Math.sin(Math.min(1, k * 2.2) * Math.PI) * 0.24;
     });
     if (k >= 1) {
@@ -3454,7 +3650,7 @@ OfflinePack.ensureReady().catch(() => {});
 
 /* V7.2：自动跟踪所有选项目录/曲库/鉴赏/聚焦的显隐，统一恢复或收起系统指针。 */
 const cursorOverlayObserver = new MutationObserver(() => syncCursorMode());
-document.querySelectorAll('.v7-modal, #deck-gallery, #focus-view').forEach(el => {
+document.querySelectorAll('.v7-modal, #deck-gallery, #focus-view, #gallery-viewer').forEach(el => {
     cursorOverlayObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
 });
 syncCursorMode();

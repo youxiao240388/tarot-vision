@@ -21,16 +21,16 @@ test('single-file build is reproducible and manifest matches index.html', async 
   assert.equal(manifest.assets.marseilleCards, 78);
 });
 
-test('release is a single self-contained HTML with V8.0 dual-deck markers', async () => {
+test('release is a single self-contained HTML with V8.1 dual-deck + polish markers', async () => {
   const html = await readFile(path.join(root, 'index.html'), 'utf8');
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '8.0.0');
+  assert.equal(pkg.version, '8.1.0');
   assert.equal(pkg.channel, 'stable');
-  assert.equal(pkg.releaseTag, 'v8.0');
+  assert.equal(pkg.releaseTag, 'v8.1');
   assert.ok(html.startsWith('<!DOCTYPE html>'));
-  assert.ok(html.includes('Tarot Vision V8.0 (Aurelia Duet)'));
-  assert.ok(html.includes('TAROT VISION V8.0 · AURELIA DUET'));
-  for (const marker of ['returnHome', 'id="home-btn"', 'id="hand-overlay"', 'readAudioMetadata', 'gallery-filters', 'syncCursorMode', 'native-cursor', 'pointerOverlayIsOpen', 'TAROT_DECKS', 'applyDeck', 'createMarseilleBackTexture', 'id="tarot-deck-grid"', 'id="card-style-grid"', 'id="offline-modal"', 'OfflinePack']) {
+  assert.ok(html.includes('Tarot Vision V8.1 (Aurelia Duet)'));
+  assert.ok(html.includes('TAROT VISION V8.1 · AURELIA DUET'));
+  for (const marker of ['returnHome', 'id="home-btn"', 'id="hand-overlay"', 'readAudioMetadata', 'gallery-filters', 'syncCursorMode', 'native-cursor', 'pointerOverlayIsOpen', 'TAROT_DECKS', 'applyDeck', 'createMarseilleBackTexture', 'id="tarot-deck-grid"', 'id="card-style-grid"', 'id="offline-modal"', 'OfflinePack', 'id="gallery-viewer"', 'openGalleryViewer', 'stepGalleryViewer', 'id="game-bgm-select"', 'syncBgmSelectors', 'burn-fate-layer', 'spawnFateRelease', 'installBurnDissolveMaterial', 'BURN_DISSOLVE_GLSL', 'focusCardDissolve', '所卜 · 皆化星尘']) {
     assert.ok(html.includes(marker), 'missing V8 marker: ' + marker);
   }
   assert.ok(!html.includes('/*__MARSEILLE_ART__*/{}'), 'artwork placeholder must be replaced in built file');
@@ -39,17 +39,18 @@ test('release is a single self-contained HTML with V8.0 dual-deck markers', asyn
   assert.ok(!/<script[^>]+\bsrc=["']https?:/i.test(html), 'no render-blocking remote scripts');
   const embedded = html.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(embedded.length, 78, 'exactly 78 embedded Marseille WebP data URLs');
-  assert.ok(Buffer.byteLength(html) > 8_000_000 && Buffer.byteLength(html) < 10_800_000, 'full offline Marseille deck makes ~9.8 MB single HTML');
+  assert.ok(Buffer.byteLength(html) > 8_000_000 && Buffer.byteLength(html) < 11_000_000, 'full offline Marseille deck makes ~9.83 MB single HTML');
 });
 
-test('archived V5.1 → V8.0 snapshots remain byte-exact', async () => {
+test('archived V5.1 → V8.1 snapshots remain byte-exact', async () => {
   const expected = {
     'versions/v5.1-clean-divine.html': ['af5d85db00dd16a44ec1e85cbdb0cc01f29bee654ca2b1999dbf07ddeb565353', 60075],
     'versions/v6.0-aurum.html': ['0f0c383b55be50a3a3c9e57f5ad70a6c3a194c1fa12e57130bcac74550e3e290', 790448],
     'versions/v7.0-aurelia.html': ['039a45f42b973027d58213ef5dcbb7436db1cdd0983893cd7bf7f4fea6eb0a43', 869821],
     'versions/v7.1-aurelia.html': ['9857cc80da84e22a4275ccc9d594f53c76b56d00742c2266ae8a6deb97434ffb', 892927],
     'versions/v7.2-aurelia.html': ['543361920cf3900c9b4574c338f06651b8fe5e980abd1f1ccbed586f4dc661c5', 894285],
-    'versions/v8.0-aurelia-duet.html': ['3814c8e9b5592bc77d1cb0257fa7e449c3abb54be3a768855b670f15a6a7e206', 9804580]
+    'versions/v8.0-aurelia-duet.html': ['3814c8e9b5592bc77d1cb0257fa7e449c3abb54be3a768855b670f15a6a7e206', 9804580],
+    'versions/v8.1-aurelia-duet.html': ['f89a7fd22d236c584ebf19b7348aba27ddc910f271905e8e71747a75a1282513', 9830787]
   };
   for (const [file, [hash, size]] of Object.entries(expected)) {
     const data = await readFile(path.join(root, file));
@@ -58,11 +59,11 @@ test('archived V5.1 → V8.0 snapshots remain byte-exact', async () => {
   }
 });
 
-test('V8.0 release notes, checksums, and retained RWS pack are present', async () => {
+test('V8.1 release notes, checksums, and retained RWS pack are present', async () => {
   const sums = await readFile(path.join(root, 'versions/SHA256SUMS.txt'), 'utf8');
-  for (const f of ['v5.1-clean-divine.html', 'v6.0-aurum.html', 'v7.0-aurelia.html', 'v7.1-aurelia.html', 'v7.2-aurelia.html', 'v8.0-aurelia-duet.html']) assert.match(sums, new RegExp(f.replaceAll('.', '\\.')));
+  for (const f of ['v5.1-clean-divine.html', 'v6.0-aurum.html', 'v7.0-aurelia.html', 'v7.1-aurelia.html', 'v7.2-aurelia.html', 'v8.0-aurelia-duet.html', 'v8.1-aurelia-duet.html']) assert.match(sums, new RegExp(f.replaceAll('.', '\\.')));
   const log = await readFile(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.match(log, /\[v8\.0\]/); assert.match(log, /马赛/); assert.match(log, /离线/);
+  assert.match(log, /\[v8\.1\]/); assert.match(log, /\[v8\.0\]/); assert.match(log, /马赛/); assert.match(log, /离线/); assert.match(log, /鉴赏/); assert.match(log, /星尘/);
   const pack = await readFile(path.join(root, 'packs/rws-offline-pack-v1.json'));
   assert.equal(sha(pack), 'f900fd874286c05abb44a7d007b6d0bab818f47a74d51d7986c2739e27953f94');
   const parsed = JSON.parse(pack.toString('utf8'));

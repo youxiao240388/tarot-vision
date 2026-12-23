@@ -89,9 +89,9 @@ try {
   const gameUrl = pathToFileURL(path.join(root, 'index.html')).href;
   await browser.send('Page.navigate', { url: gameUrl });
   await browser.waitFor('document.readyState === "complete" && typeof Playlist === "object" && Playlist.ready', 12000, 'game ready');
-  console.log('V8.0 offline E2E (RWS regression)');
+  console.log('V8.1 offline E2E (RWS regression)');
 
-  assert.match(await browser.eval('document.title'), /V8\.0/); assert.equal(await browser.eval('Playlist.tracks.length'), 0); ok('loads as V8.0 single file; core ready with network blocked');
+  assert.match(await browser.eval('document.title'), /V8\.1/); assert.equal(await browser.eval('Playlist.tracks.length'), 0); ok('loads as V8.1 single file; core ready with network blocked');
   let p = await browser.center('.start-btn'); await browser.click(p.x, p.y); await browser.waitFor('document.getElementById("mode-tag").innerText.includes("已就绪")'); await browser.waitFor('parseFloat(getComputedStyle(document.getElementById("ui-layer")).opacity)>0.985', 4000, 'UI fade-in'); await sleep(950);
   assert.equal(await browser.eval('AudioEngine.ctx.state'), 'running'); assert.ok(parseFloat(await browser.eval('getComputedStyle(document.getElementById("ui-layer")).opacity')) > 0.98); ok('enters game, synthesized BGM running, no camera requested in default mode');
 
