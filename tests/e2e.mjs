@@ -70,7 +70,7 @@ class Browser {
   async waitFor(expr, timeout = 8000, label = expr) { const t = Date.now(); while (Date.now() - t < timeout) { try { if (await this.eval(expr)) return; } catch (_) {} await sleep(80); } throw new Error('Timed out waiting for ' + label); }
   async setFiles(selector, files) { const doc = await this.send('DOM.getDocument', { depth: -1 }); const q = await this.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector }); await this.send('DOM.setFileInputFiles', { files, nodeId: q.nodeId }); }
   async reload() { await this.send('Page.reload', { ignoreCache: false }); await sleep(250); await this.waitFor('document.readyState === "complete"', 10000, 'reload'); }
-  async close() { try { await this.send('Browser.close'); } catch (_) {} try { this.ws.close(); } catch (_) {} try { this.log.close(); } catch (_) {} await sleep(250); try { this.proc.kill(); } catch (_) {} }
+  async close() { try { await Promise.race([this.send('Browser.close').catch(() => {}), sleep(700)]); } catch (_) {} try { this.ws.close(); } catch (_) {} try { this.log.close(); } catch (_) {} await sleep(250); try { this.proc.kill(); } catch (_) {} }
 }
 
 function makeWav(seconds, freq) {
