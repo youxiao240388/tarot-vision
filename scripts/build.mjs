@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * Deterministic single-file builder.
- * Inputs:  src/template.html + src/app.js + src/vendor/three.min.js + package.json
+ * Inputs:  src/template.html + src/app.js + src/vendor/three.min.js
+ *          + src/decks/marseille/*.webp (78 embedded public-domain scans) + package.json
  * Output:  index.html (or --out <path>) and build-manifest.json
  *
  * Zero npm dependencies. Run with Node >= 20.
  */
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,9 +30,26 @@ export async function build() {
     throw new Error('Template markers missing. Expected /*__THREE_INLINE__*/ and /*__APP_INLINE__*/.');
   }
   if (app.includes('</script')) throw new Error('src/app.js must not contain a literal closing script tag.');
+  if (!app.includes('/*__MARSEILLE_ART__*/{}')) throw new Error('src/app.js is missing the Marseille artwork marker.');
+  // V8: embed the complete 78-card Marseille deck as WebP data URLs in the single file.
+  const deckDir = path.join(root, 'src/decks/marseille');
+  const deckFiles = (await readdir(deckDir)).filter(f => /^[a-z0-9]+\.webp$/.test(f)).sort();
+  if (deckFiles.length !== 78) throw new Error(`Expected 78 Marseille WebP cards, found ${deckFiles.length}`);
+  const artMap = {};
+  const artHash = createHash('sha256');
+  for (const file of deckFiles) {
+    const data = await readFile(path.join(deckDir, file));
+    if (data.subarray(0, 4).toString('latin1') !== 'RIFF' || data.subarray(8, 12).toString('latin1') !== 'WEBP') {
+      throw new Error(`Invalid WebP asset: ${file}`);
+    }
+    const id = file.slice(0, -5);
+    artMap[id] = `data:image/webp;base64,${data.toString('base64')}`;
+    artHash.update(id + ':').update(data);
+  }
+  const appWithArt = app.replace('/*__MARSEILLE_ART__*/{}', () => JSON.stringify(artMap));
   // Function replacers are essential: minified vendor code contains "$&" sequences that
   // String.replace would otherwise interpret as substitution patterns.
-  const built = template.replace('/*__THREE_INLINE__*/', () => three).replace('/*__APP_INLINE__*/', () => app);
+  const built = template.replace('/*__THREE_INLINE__*/', () => three).replace('/*__APP_INLINE__*/', () => appWithArt);
   const bytes = Buffer.from(built, 'utf8');
   const manifest = {
     name: pkg.name,
@@ -44,8 +62,10 @@ export async function build() {
     inputs: {
       template: sha256(template),
       app: sha256(app),
-      three: sha256(three)
-    }
+      three: sha256(three),
+      marseilleArt: artHash.digest('hex')
+    },
+    assets: { marseilleCards: deckFiles.length }
   };
   return { built, bytes, manifest, manifestText: JSON.stringify(manifest, null, 2) + '\n' };
 }

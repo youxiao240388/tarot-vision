@@ -37,7 +37,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v7.1-e2e-screenshots
+          name: v8.0-e2e-screenshots
           path: |
             .e2e-artifacts/*.png
             .e2e-artifacts/chrome.log

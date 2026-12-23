@@ -58,6 +58,35 @@ const CARD_STYLE_DEFS = {
         filter: 'sepia(.42) hue-rotate(-27deg) saturate(1.68) contrast(1.07) brightness(1.0)',
         frame: '#efa67e', bright: '#ffe0c0', deep: '#2b0916', glow: 'rgba(244,135,104,.34)',
         stock: ['#4b1429', '#2b0b1a', '#14050d'], accent: ['#ffd0a3', '#d88373', '#ffe8c4'], ink: '#f7c9a7', motif: 'petals'
+    },
+    woodcut: {
+        label: '原版木刻', hint: '公有领域真迹 · 旧纸原色 · 哑光套印',
+        filter: 'none',
+        frame: '#b69362', bright: '#f1d9a5', deep: '#2b1c13', glow: 'rgba(204,160,96,.26)',
+        stock: ['#3a2517', '#20140d', '#0d0806'], accent: ['#f0d39a', '#b68652', '#fff0c9'], ink: '#f2dcac', motif: 'wood'
+    }
+};
+
+/* =====================================================================
+   V8 · AURELIA DUET — 多牌库注册表
+   牌组（Deck）决定整副 78 张画风、历史牌序、牌背与可用装帧；
+   场景（Scene）只负责氛围；装帧（Style）只负责当前牌组的材质呈现。
+   第一个牌组 RWS 的旧键保持不变，已有用户的场景/装帧偏好继续生效。
+   ===================================================================== */
+const TAROT_DECKS = {
+    rws: {
+        id: 'rws', name: '灵境韦特', short: '韦特', en: 'RIDER–WAITE–SMITH · 1909',
+        tagline: '经典场景名画 · 四款装帧 · 可装离线包',
+        desc: '1909 年经典 78 张场景牌；原画按需加载，可安装可选离线牌面包。',
+        previewId: 'ar17', artMode: 'remote', backMode: 'scene',
+        styles: ['aurum', 'vellum', 'lunar', 'crimson'], defaultStyle: 'aurum'
+    },
+    marseille: {
+        id: 'marseille', name: '马赛木刻', short: '马赛', en: 'TAROT DE MARSEILLE · 1700s',
+        tagline: '公有领域历史木刻 · 完整 78 张内嵌离线',
+        desc: 'LEQUART PARIS 老牌扫描：旧纸原色、粗粝木刻黑线；完整 78 张已内嵌，断网即用。',
+        previewId: 'ar07', artMode: 'embedded', backMode: 'woodcut',
+        styles: ['woodcut'], defaultStyle: 'woodcut'
     }
 };
 
@@ -71,9 +100,17 @@ function writeVisualSetting(key, value) {
     try { localStorage.setItem(key, value); return true; } catch (_) { return false; }
 }
 let currentScene = readVisualSetting('tarotVision.scene', 'temple', Object.keys(SCENE_THEMES));
-let currentCardStyle = readVisualSetting('tarotVision.cardStyle', 'aurum', Object.keys(CARD_STYLE_DEFS));
+function styleStorageKey(deckId) { return deckId === 'rws' ? 'tarotVision.cardStyle' : `tarotVision.cardStyle.${deckId}`; }
+function readDeckStyle(deckId) {
+    const deck = TAROT_DECKS[deckId] || TAROT_DECKS.rws;
+    return readVisualSetting(styleStorageKey(deck.id), deck.defaultStyle, deck.styles);
+}
+let currentDeck = readVisualSetting('tarotVision.deck', 'rws', Object.keys(TAROT_DECKS));
+let currentCardStyle = readDeckStyle(currentDeck);
 let lowPowerMode = readVisualSetting('tarotVision.lowPower', '0', ['0', '1']) === '1';
 let reducedMotion = readVisualSetting('tarotVision.reducedMotion', '0', ['0', '1']) === '1';
+// V8 build 注入：语义牌号 → 内嵌 WebP data URL（完整 78 张马赛公有领域木刻扫描）。
+const MARSEILLE_ART = /*__MARSEILLE_ART__*/{};
 
 /* =====================================================================
    一、声景引擎 · 全部由 Web Audio 实时合成
@@ -1323,7 +1360,14 @@ function cardFileName(id) {
     const idx = RANKS.findIndex(r => r.id === id.slice(2)) + 1;
     return `${meta.file}${String(idx).padStart(2, '0')}.jpg`;
 }
-const FRONT_URL = (id) => `https://images.weserv.nl/?url=www.sacred-texts.com/tarot/pkt/img/${id}.jpg&w=400&output=webp`;
+const offlineCardUrls = new Map();
+const RWS_REMOTE_URL = (id) => `https://images.weserv.nl/?url=www.sacred-texts.com/tarot/pkt/img/${id}.jpg&w=400&output=webp`;
+function deckArtUrl(id, deckId = currentDeck) {
+    if (deckId === 'marseille') return MARSEILLE_ART[id] || '';
+    if (offlineCardUrls.has(id)) return offlineCardUrls.get(id);
+    return RWS_REMOTE_URL(id);
+}
+const FRONT_URL = (id) => deckArtUrl(id, currentDeck);
 const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
 const SLOT_TAGS = ['I · 现在', 'II · 过去', 'III · 远古'];
 const SLOT_EN = ['PRESENT', 'PAST', 'ANCIENT'];
@@ -1425,13 +1469,15 @@ function drawFallbackFront(card) {
     return canvas;
 }
 
-function fallbackFrontURL(card) {
-    const cacheKey = card.id + '::' + currentCardStyle;
+function fallbackFrontURL(card, deckId = currentDeck, styleId = currentCardStyle) {
+    if (deckId === 'marseille') return MARSEILLE_ART[card.id] || '';
+    if (!card) return '';
+    const cacheKey = 'rws::' + card.id + '::' + styleId;
     if (!fallbackFrontUrls.has(cacheKey)) {
         let url;
         try {
             const raw = drawFallbackFront(card);
-            const styled = drawStyledCardFace(card, raw, currentCardStyle);
+            const styled = drawStyledCardFace(card, raw, styleId);
             url = styled.toDataURL('image/webp', 0.9);
             if (!url || url === 'data:,') url = styled.toDataURL('image/png');
         }
@@ -1610,6 +1656,86 @@ function drawStyledCardFace(card, artSource, styleId = currentCardStyle) {
     return canvas;
 }
 
+/* ---------- V8 多牌库：按牌组取图 + 马赛原迹实体牌面 ---------- */
+const deckArtElementCache = new Map();
+function peekDeckArtImage(deckId, id) { return deckArtElementCache.get(deckId + '::' + id) || null; }
+function clearDeckArtCache(deckId) {
+    for (const key of [...deckArtElementCache.keys()]) if (key.startsWith(deckId + '::')) deckArtElementCache.delete(key);
+}
+function loadDeckArtImage(deckId, id, { force = false } = {}) {
+    const key = deckId + '::' + id;
+    if (force) deckArtElementCache.delete(key);
+    if (deckArtElementCache.has(key)) {
+        const cached = deckArtElementCache.get(key);
+        deckArtElementCache.delete(key); deckArtElementCache.set(key, cached);
+        return Promise.resolve(cached);
+    }
+    return new Promise((resolve, reject) => {
+        const url = deckArtUrl(id, deckId);
+        if (!url) { reject(new Error('DECK_ART_MISSING')); return; }
+        const img = new Image();
+        if (/^https?:/i.test(url)) img.crossOrigin = 'anonymous';
+        img.decoding = 'async';
+        img.onload = () => {
+            deckArtElementCache.set(key, img);
+            // Keep decoded images bounded: current 3D card + recent thumbnails are enough.
+            while (deckArtElementCache.size > 10) deckArtElementCache.delete(deckArtElementCache.keys().next().value);
+            resolve(img);
+        };
+        img.onerror = () => reject(new Error('DECK_ART_LOAD_FAILED:' + deckId + ':' + id));
+        img.src = url;
+    });
+}
+
+/* 马赛牌面：保留 1700 年代原迹的旧纸/黑线/套印彩色，只做等比缩放与深色皮革镶边；
+   不套用 RWS 的蓝紫/冷月/绯红染色，也不做浮雕或烫金重绘。 */
+function drawMarseilleCardFace(card, artSource) {
+    const W = 840, H = 1440, R = 44;
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const c = canvas.getContext('2d');
+    c.clearRect(0, 0, W, H);
+    c.save();
+    roundedRectPath(c, 2, 2, W - 4, H - 4, R);
+    c.clip();
+    // Dark walnut / old-leather mounting, deliberately matte so the coloured woodcut stays authentic.
+    const base = c.createLinearGradient(0, 0, W, H);
+    base.addColorStop(0, '#3a2618'); base.addColorStop(.42, '#21140d'); base.addColorStop(1, '#0d0806');
+    c.fillStyle = base; c.fillRect(0, 0, W, H);
+    let edgeLight = c.createRadialGradient(W * .5, H * .42, 120, W * .5, H * .46, W * .95);
+    edgeLight.addColorStop(0, 'rgba(228,179,106,.24)'); edgeLight.addColorStop(.58, 'rgba(180,120,74,.08)'); edgeLight.addColorStop(1, 'rgba(0,0,0,.28)');
+    c.fillStyle = edgeLight; c.fillRect(0, 0, W, H);
+    // Subtle tooled leather hatch around the mount.
+    c.save(); c.globalAlpha = .12; c.strokeStyle = '#e2b56e'; c.lineWidth = 1.5;
+    for (let x = -H; x < W + H; x += 46) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + H, H); c.stroke(); c.beginPath(); c.moveTo(x, 0); c.lineTo(x - H, H); c.stroke(); }
+    c.restore();
+    // Aged brass hairlines near the rounded rim.
+    const hair = c.createLinearGradient(0, 0, W, H);
+    hair.addColorStop(0, '#e9c887'); hair.addColorStop(.3, '#a67b4c'); hair.addColorStop(.7, '#7f5c37'); hair.addColorStop(1, '#d1a66d');
+    c.save(); c.strokeStyle = hair; c.lineWidth = 4.2; roundedRectPath(c, 16, 16, W - 32, H - 32, R - 12); c.stroke();
+    c.globalAlpha = .45; c.strokeStyle = '#ffe6b1'; c.lineWidth = 1; roundedRectPath(c, 24, 24, W - 48, H - 48, R - 18); c.stroke(); c.restore();
+
+    if (artSource && artSource.width && artSource.height) {
+        const maxW = W - 78, maxH = H - 38;
+        const scale = Math.min(maxW / artSource.width, maxH / artSource.height);
+        const dw = artSource.width * scale, dh = artSource.height * scale;
+        const dx = (W - dw) / 2, dy = (H - dh) / 2;
+        c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 26; c.shadowOffsetY = 7;
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        c.drawImage(artSource, dx, dy, dw, dh);
+        c.restore();
+    } else {
+        // Very short placeholder while the embedded data URL decodes; deliberately quiet.
+        c.save(); c.translate(W / 2, H / 2 - 20);
+        c.strokeStyle = 'rgba(231,195,128,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 118, 0, Math.PI * 2); c.stroke();
+        drawCanvasSpark(c, 0, 0, 78, 22, 'rgba(241,211,153,.9)');
+        c.fillStyle = '#ead6aa'; c.textAlign = 'center'; c.font = 'normal 26px Constantia, Georgia, serif';
+        c.fillText('TAROT DE MARSEILLE', 0, 190);
+        c.restore();
+    }
+    c.restore();
+    return canvas;
+}
+
 const galleryGrid = $('gallery-grid');
 function populateGallery() {
     galleryGrid.innerHTML = '';
@@ -1632,6 +1758,7 @@ function populateGallery() {
 window.toggleGallery = () => {
     const gal = $('deck-gallery');
     if (!gal.classList.contains('active')) {
+        const toastEl = $('toast'); if (toastEl) toastEl.classList.remove('show'); clearTimeout(toastTimer);
         if (galleryGrid.children.length === 0) populateGallery();
         gal.classList.add('active');
     } else {
@@ -1844,7 +1971,123 @@ function createBackTexture(palette = SCENE_THEMES.temple.back) {
     texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return texture;
 }
-let backTexture = createBackTexture(SCENE_THEMES[currentScene].back);
+function createMarseilleBackTexture() {
+    // Original "astrolabe woodcut" back for the public-domain Marseille deck. Not a scan:
+    // a newly drawn parchment/indigo/ochre pattern in period woodblock spirit.
+    const W = 1024, H = 1760;
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const c = canvas.getContext('2d');
+    const ink = '#2b1b13', oxblood = '#7d2f2d', indigo = '#24425b', deepIndigo = '#172f43', ochre = '#d6a64b', gold = '#edd08a', paper = '#e1c999';
+    const bg = c.createRadialGradient(W * .5, H * .46, 80, W * .5, H * .5, H * .72);
+    bg.addColorStop(0, '#efd9ab'); bg.addColorStop(.48, '#dcc392'); bg.addColorStop(1, '#ad8d5d');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    // Parchment fibres / foxing speckles
+    for (let i = 0; i < 210; i++) {
+        const x = (Math.sin(i * 39.17 + .7) * .5 + .5) * W, y = (Math.sin(i * 12.61 + 2.2) * .5 + .5) * H;
+        c.strokeStyle = i % 3 ? 'rgba(88,55,27,.12)' : 'rgba(255,244,211,.22)'; c.lineWidth = .8 + i % 3 * .4;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 20 + i % 38, y + Math.sin(i) * 6); c.stroke();
+    }
+    for (let i = 0; i < 54; i++) {
+        c.globalAlpha = .04 + i % 4 * .012; c.fillStyle = i % 2 ? '#6d461f' : '#fff1c7';
+        c.beginPath(); c.ellipse((Math.sin(i * 18.3) * .5 + .5) * W, (Math.sin(i * 7.9 + 1) * .5 + .5) * H, 18 + i % 34, 7 + i % 10, i * .81, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    // Printed ink border: thick-fine-thin engraved rules
+    const border = (inset, lw, color) => { c.strokeStyle = color; c.lineWidth = lw; c.strokeRect(inset, inset, W - inset * 2, H - inset * 2); };
+    border(36, 20, ink); border(55, 4.2, paper); border(64, 2.2, ink); border(76, 1.3, oxblood);
+    // Border repeating diamonds & dots
+    const diamondShape = (x, y, rx, ry, fill, stroke) => { c.beginPath(); c.moveTo(x, y - ry); c.lineTo(x + rx, y); c.lineTo(x, y + ry); c.lineTo(x - rx, y); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); } };
+    for (let x = 128; x <= W - 128; x += 64) {
+        for (const y of [48, H - 48]) { diamondShape(x, y, 8, 8, x % 128 === 0 ? ochre : oxblood, ink); }
+    }
+    for (let y = 128; y <= H - 128; y += 64) {
+        for (const x of [48, W - 48]) { diamondShape(x, y, 8, 8, y % 128 === 0 ? ochre : oxblood, ink); }
+    }
+    // Main indigo field with clipped corners (woodcut plate shape)
+    const ix = 125, iy = 160, iw = W - 250, ih = H - 320;
+    c.save(); roundedRectPath(c, ix, iy, iw, ih, 62); c.clip();
+    c.fillStyle = deepIndigo; c.fillRect(ix, iy, iw, ih);
+    // Woven diamond hatch
+    c.strokeStyle = 'rgba(122,171,190,.22)'; c.lineWidth = 1.5;
+    for (let x = ix - ih; x < ix + iw + ih; x += 34) { c.beginPath(); c.moveTo(x, iy); c.lineTo(x + ih, iy + ih); c.stroke(); c.beginPath(); c.moveTo(x, iy); c.lineTo(x - ih, iy + ih); c.stroke(); }
+    // Ochre inner rules
+    c.strokeStyle = ochre; c.lineWidth = 4.5; roundedRectPath(c, ix + 14, iy + 14, iw - 28, ih - 28, 50); c.stroke();
+    c.strokeStyle = oxblood; c.lineWidth = 2; roundedRectPath(c, ix + 26, iy + 26, iw - 52, ih - 52, 42); c.stroke();
+    c.restore();
+    // Corner heraldic rosettes on the indigo field
+    function rosette(cx, cy, R, petals = 8) {
+        c.save(); c.translate(cx, cy);
+        c.fillStyle = paper; c.strokeStyle = ink; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = indigo; c.beginPath(); c.arc(0, 0, R * .78, 0, Math.PI * 2); c.fill(); c.strokeStyle = oxblood; c.lineWidth = 2; c.stroke();
+        for (let i = 0; i < petals; i++) {
+            const a = i * Math.PI * 2 / petals;
+            c.save(); c.rotate(a); c.beginPath(); c.ellipse(0, -R * .45, R * .17, R * .34, 0, 0, Math.PI * 2);
+            c.fillStyle = i % 2 ? ochre : paper; c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.stroke(); c.restore();
+        }
+        c.fillStyle = oxblood; c.strokeStyle = ink; c.lineWidth = 2.2; c.beginPath(); c.arc(0, 0, R * .22, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = gold; c.beginPath(); c.arc(0, 0, R * .08, 0, Math.PI * 2); c.fill();
+        c.restore();
+    }
+    rosette(ix + 86, iy + 86, 58); rosette(ix + iw - 86, iy + 86, 58); rosette(ix + 86, iy + ih - 86, 58); rosette(ix + iw - 86, iy + ih - 86, 58);
+    // Small ochre stars scattered in corners
+    function star8(cx, cy, R, color, stroke) { c.save(); c.translate(cx, cy); c.beginPath(); for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, rr = i % 2 ? R * .34 : R; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); c.fillStyle = color; c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2.4; c.stroke(); } c.restore(); }
+    for (const [x, y] of [[240, 271], [784, 271], [240, H - 361], [784, H - 361]]) star8(x, y, 17, gold, ink);
+    // ---------- central astrolabe / compass sun ----------
+    const cx = W / 2, cy = H * .49, R = 308;
+    c.save(); c.translate(cx, cy);
+    // Outer title band ring
+    c.fillStyle = paper; c.strokeStyle = ink; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = oxblood; c.beginPath(); c.arc(0, 0, R * .91, 0, Math.PI * 2); c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+    c.fillStyle = paper; c.beginPath(); c.arc(0, 0, R * .775, 0, Math.PI * 2); c.fill(); c.strokeStyle = ochre; c.lineWidth = 9; c.stroke();
+    c.strokeStyle = ink; c.lineWidth = 2.4; c.beginPath(); c.arc(0, 0, R * .71, 0, Math.PI * 2); c.stroke();
+    // Twelve-petal rosette ring
+    for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI * 2 / 16;
+        c.save(); c.rotate(a);
+        c.beginPath(); c.ellipse(0, -R * .53, R * .095, R * .185, 0, 0, Math.PI * 2);
+        c.fillStyle = i % 2 ? indigo : ochre; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke(); c.restore();
+    }
+    // Inner deep field
+    c.fillStyle = deepIndigo; c.strokeStyle = ink; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 0, R * .365, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.strokeStyle = gold; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * .335, 0, Math.PI * 2); c.stroke();
+    // 16-point compass rays alternating ochre / paper / oxblood tips
+    for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8, long = i % 2 === 0 ? R * .70 : R * .55, half = i % 2 === 0 ? Math.PI / 24 : Math.PI / 40;
+        c.save(); c.rotate(a);
+        c.beginPath(); c.moveTo(0, -R * .075); c.lineTo(-Math.tan(half) * long, -long); c.lineTo(Math.tan(half) * long, -long); c.closePath();
+        c.fillStyle = i % 4 === 0 ? ochre : i % 4 === 2 ? paper : oxblood; c.fill(); c.strokeStyle = ink; c.lineWidth = 2.4; c.stroke(); c.restore();
+    }
+    // Sun face medallion
+    c.fillStyle = ochre; c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 85, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = paper; c.beginPath(); c.arc(0, 0, 68, 0, Math.PI * 2); c.fill(); c.strokeStyle = oxblood; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = ink; c.beginPath(); c.arc(-22, -10, 5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(22, -10, 5, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 3; c.beginPath(); c.arc(0, 4, 28, .15, Math.PI - .15); c.stroke();
+    c.fillStyle = ink; for (let i = 0; i < 11; i++) { const a = i * Math.PI / 5; c.beginPath(); c.moveTo(Math.cos(a) * 42, 16 + Math.sin(a) * 34); c.lineTo(Math.cos(a) * 56, 16 + Math.sin(a) * 45); c.stroke(); }
+    c.restore();
+    // Four cardinal fleur / star ornaments between circle and border
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const x = cx + dx * 376, y = cy + dy * 464; star8(x, y, 34, oxblood, ink); c.fillStyle = gold; c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2); c.fill();
+    }
+    // small text ribbon
+    c.save(); c.fillStyle = paper; c.strokeStyle = ink; c.lineWidth = 4; roundedRectPath(c, W / 2 - 235, H - 300, 470, 82, 18); c.fill(); c.stroke();
+    c.strokeStyle = oxblood; c.lineWidth = 1.8; roundedRectPath(c, W / 2 - 225, H - 290, 450, 62, 12); c.stroke(); c.restore();
+    c.fillStyle = ink; c.textAlign = 'center'; c.font = 'bold 30px Constantia, Georgia, serif';
+    c.fillText('TAROT  DE  MARSEILLE', W / 2, H - 247);
+    c.font = '20px Constantia, Georgia, serif'; c.fillStyle = oxblood;
+    c.fillText('★   A N N O   M D C C   ★', W / 2, 255);
+    // Woodblock rough ink specks & scratches
+    for (let i = 0; i < 360; i++) {
+        const x = (Math.sin(i * 17.77 + .3) * .5 + .5) * W, y = (Math.sin(i * 7.31 + 1.9) * .5 + .5) * H, r = .4 + (i % 5) * .38;
+        c.globalAlpha = .06 + (i % 4) * .025; c.fillStyle = i % 3 ? ink : paper; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return texture;
+}
+function createActiveBackTexture() { return currentDeck === 'marseille' ? createMarseilleBackTexture() : createBackTexture(SCENE_THEMES[currentScene].back); }
+let backTexture = createActiveBackTexture();
 
 // 全息鎏金：普通金线柔和反光，极亮处才泛出虹彩，避免盖掉牌背新纹样。
 const HOLO_VERTEX_SHADER = `
@@ -2010,24 +2253,25 @@ function disposeCardMesh(mesh) {
 function refreshCardFace(mesh) {
     if (!mesh || !mesh.userData || !mesh.userData.frontMaterial) return;
     const d = mesh.userData, def = CARD_STYLE_DEFS[currentCardStyle] || CARD_STYLE_DEFS.aurum;
-    const styledCanvas = drawStyledCardFace(d, d.artSource || d.fallbackRaw, currentCardStyle);
+    const isMarseille = currentDeck === 'marseille';
+    const styledCanvas = isMarseille ? drawMarseilleCardFace(d, d.artSource || null) : drawStyledCardFace(d, d.artSource || d.fallbackRaw, currentCardStyle);
     const tex = new THREE.CanvasTexture(styledCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     tex.needsUpdate = true;
     const fm = d.frontMaterial, old = fm.map;
     fm.map = tex;
-    fm.roughness = currentCardStyle === 'vellum' ? 0.58 : currentCardStyle === 'lunar' ? 0.32 : 0.4;
-    fm.metalness = currentCardStyle === 'vellum' ? 0.06 : currentCardStyle === 'lunar' ? 0.18 : 0.12;
+    fm.roughness = isMarseille ? 0.72 : currentCardStyle === 'vellum' ? 0.58 : currentCardStyle === 'lunar' ? 0.32 : 0.4;
+    fm.metalness = isMarseille ? 0.03 : currentCardStyle === 'vellum' ? 0.06 : currentCardStyle === 'lunar' ? 0.18 : 0.12;
     fm.needsUpdate = true;
     if (old && old !== tex && old !== backTexture) old.dispose();
-    const sideColor = new THREE.Color(def.frame).multiplyScalar(currentCardStyle === 'vellum' ? 0.5 : 0.58);
+    const sideColor = isMarseille ? new THREE.Color('#3d2618') : new THREE.Color(def.frame).multiplyScalar(currentCardStyle === 'vellum' ? 0.5 : 0.58);
     const mats = mesh.material || [];
     for (let i = 0; i < 4; i++) {
         if (mats[i] && mats[i].color) {
             mats[i].color.copy(sideColor);
-            mats[i].metalness = currentCardStyle === 'vellum' ? 0.08 : 0.48;
-            mats[i].roughness = currentCardStyle === 'vellum' ? 0.72 : 0.42;
+            mats[i].metalness = isMarseille ? 0.05 : currentCardStyle === 'vellum' ? 0.08 : 0.48;
+            mats[i].roughness = isMarseille ? 0.8 : currentCardStyle === 'vellum' ? 0.72 : 0.42;
             mats[i].needsUpdate = true;
         }
     }
@@ -2041,16 +2285,19 @@ function spawnCard() {
     const isReversed = Math.random() < 0.5;
     const geometry = new THREE.BoxGeometry(2.8, 4.8, 0.11);
     const def = CARD_STYLE_DEFS[currentCardStyle] || CARD_STYLE_DEFS.aurum;
-    const sideColor = new THREE.Color(def.frame).multiplyScalar(currentCardStyle === 'vellum' ? 0.5 : 0.58);
-    const side = () => new THREE.MeshStandardMaterial({ color: sideColor.clone(), roughness: currentCardStyle === 'vellum' ? 0.72 : 0.42, metalness: currentCardStyle === 'vellum' ? 0.08 : 0.48 });
+    const isMarseille = currentDeck === 'marseille';
+    const sideColor = isMarseille ? new THREE.Color('#3d2618') : new THREE.Color(def.frame).multiplyScalar(currentCardStyle === 'vellum' ? 0.5 : 0.58);
+    const side = () => new THREE.MeshStandardMaterial({ color: sideColor.clone(), roughness: isMarseille ? 0.8 : currentCardStyle === 'vellum' ? 0.72 : 0.42, metalness: isMarseille ? 0.05 : currentCardStyle === 'vellum' ? 0.08 : 0.48 });
     const fallbackRaw = drawFallbackFront({ ...data, isReversed });
-    const styledInitial = drawStyledCardFace({ ...data, isReversed }, fallbackRaw, currentCardStyle);
+    const cachedArt = peekDeckArtImage(currentDeck, data.id);
+    const initialArt = isMarseille ? cachedArt : (cachedArt || fallbackRaw);
+    const styledInitial = isMarseille ? drawMarseilleCardFace({ ...data, isReversed }, initialArt) : drawStyledCardFace({ ...data, isReversed }, initialArt, currentCardStyle);
     const initialTexture = new THREE.CanvasTexture(styledInitial);
     initialTexture.colorSpace = THREE.SRGBColorSpace;
     initialTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const frontMaterial = new THREE.MeshStandardMaterial({
-        map: initialTexture, roughness: currentCardStyle === 'vellum' ? 0.58 : currentCardStyle === 'lunar' ? 0.32 : 0.4,
-        metalness: currentCardStyle === 'vellum' ? 0.06 : currentCardStyle === 'lunar' ? 0.18 : 0.12,
+        map: initialTexture, roughness: isMarseille ? 0.72 : currentCardStyle === 'vellum' ? 0.58 : currentCardStyle === 'lunar' ? 0.32 : 0.4,
+        metalness: isMarseille ? 0.03 : currentCardStyle === 'vellum' ? 0.06 : currentCardStyle === 'lunar' ? 0.18 : 0.12,
         alphaTest: 0.32, transparent: false
     });
     const holoMaterial = new THREE.ShaderMaterial({
@@ -2060,22 +2307,32 @@ function spawnCard() {
         transparent: true
     });
     const mesh = new THREE.Mesh(geometry, [side(), side(), side(), side(), frontMaterial, holoMaterial]);
-    mesh.userData = { ...data, isReversed, artSource: fallbackRaw, fallbackRaw, frontMaterial, holoMaterial };
+    mesh.userData = { ...data, isReversed, artSource: initialArt, fallbackRaw, frontMaterial, holoMaterial, deckId: currentDeck };
     mesh.position.set(0, -9, 0);
     mesh.rotation.y = Math.PI;
     scene.add(mesh);
     cardMesh = mesh;
     updateActionStates();
 
-    // 先用即时可用的星象牌面；远程名画到了后重新经过当前风格的画框/色彩/材质合成再换上。
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    loader.load(FRONT_URL(data.id), tex => {
-        if (cardMesh !== mesh) { tex.dispose(); return; }
-        mesh.userData.artSource = tex.image;
+    // 马赛牌组直接解码内嵌木刻；韦特先显示星象兜底，再换成按需/离线名画。
+    const spawnDeck = currentDeck;
+    loadDeckArtImage(spawnDeck, data.id).then(img => {
+        if (cardMesh !== mesh || currentDeck !== spawnDeck || mesh.userData.id !== data.id) return;
+        mesh.userData.artSource = img;
         refreshCardFace(mesh);
-        tex.dispose();
-    }, undefined, () => { /* keep procedural face */ });
+    }).catch(() => { /* keep procedural fallback / mounted placeholder */ });
+}
+
+function reloadCurrentCardArtwork() {
+    if (!cardMesh) return;
+    const mesh = cardMesh, d = mesh.userData, deckAt = currentDeck;
+    const cached = peekDeckArtImage(deckAt, d.id);
+    if (cached) { d.artSource = cached; refreshCardFace(mesh); }
+    else if (deckAt === 'marseille') { d.artSource = null; refreshCardFace(mesh); }
+    else { d.artSource = d.fallbackRaw; refreshCardFace(mesh); }
+    loadDeckArtImage(deckAt, d.id).then(img => {
+        if (cardMesh === mesh && currentDeck === deckAt) { d.artSource = img; refreshCardFace(mesh); }
+    }).catch(() => {});
 }
 
 function beginReveal() {
@@ -2749,11 +3006,18 @@ window.toggleCamera = () => {
 };
 
 /* =====================================================================
-   V7 · 四境场景 / 四款牌面装帧的即时切换与记忆
+   V8 · 多牌库 / 场景 / 装帧：三层独立切换与记忆
+   Deck = 整副画风/牌序/牌背/内嵌素材；Scene = 氛围四境；Style = 当前牌组可用装帧。
    ===================================================================== */
-function refreshBackTexture() {
+let renderedDeckSelectorSig = '';
+let renderedStyleDeck = '';
+function currentDeckDef() { return TAROT_DECKS[currentDeck] || TAROT_DECKS.rws; }
+
+function refreshBackTexture(forceDeck = false) {
+    // Marseille keeps its woodcut astrolabe back across all four ambient scenes.
+    if (currentDeck === 'marseille' && !forceDeck) return;
     const old = backTexture;
-    backTexture = createBackTexture(SCENE_THEMES[currentScene].back);
+    backTexture = createActiveBackTexture();
     for (const mesh of [cardMesh, burningMesh]) {
         if (!mesh || !mesh.material) continue;
         const holo = Array.isArray(mesh.material) ? mesh.material[5] : null;
@@ -2762,11 +3026,68 @@ function refreshBackTexture() {
     if (old && old !== backTexture) { try { old.dispose(); } catch (_) {} }
 }
 
+function updateDeckSurfaceLabels() {
+    const def = currentDeckDef();
+    document.documentElement.dataset.deck = currentDeck;
+    const pill = $('start-deck-pill');
+    if (pill) pill.innerHTML = `⚜ 当前牌组 · <b>${def.name}</b><span>切换</span>`;
+    const gt = $('gallery-title');
+    if (gt) gt.innerText = `全牌鉴赏 · ${def.name} / THE 78 ARCANA`;
+}
+
+function renderDeckSelector() {
+    const grid = $('tarot-deck-grid'); if (!grid) return;
+    const sig = currentDeck + '|' + Object.keys(TAROT_DECKS).join(',') + '|' + (offlineCardUrls.size || 0);
+    if (sig !== renderedDeckSelectorSig) {
+        renderedDeckSelectorSig = sig;
+        grid.innerHTML = Object.values(TAROT_DECKS).map(def => {
+            const url = deckArtUrl(def.previewId, def.id);
+            return `<button type="button" class="tarot-deck-opt" data-deck="${def.id}" role="radio" aria-checked="${def.id === currentDeck}" onclick="applyDeck('${def.id}')">
+                <span class="tarot-deck-thumb"><img alt="${def.name}牌面预览" src="${url}"></span>
+                <span class="tarot-deck-copy"><small>${def.en}</small><strong>${def.name}</strong><em>${def.tagline}</em></span>
+            </button>`;
+        }).join('');
+        grid.querySelectorAll('.tarot-deck-thumb img').forEach(img => {
+            img.onerror = () => {
+                const btn = img.closest('.tarot-deck-opt'); const deckId = btn ? btn.dataset.deck : '';
+                const card = TAROT_DECK.find(c => c.id === (TAROT_DECKS[deckId] || {}).previewId);
+                if (deckId === 'rws' && card) { img.onerror = null; img.src = fallbackFrontURL(card, 'rws', 'aurum'); }
+                else { img.style.display = 'none'; if (btn) btn.querySelector('.tarot-deck-thumb').textContent = '✦'; }
+            };
+        });
+    }
+    grid.querySelectorAll('.tarot-deck-opt').forEach(btn => {
+        const on = btn.dataset.deck === currentDeck;
+        btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-checked', String(on));
+    });
+}
+
+function renderStyleOptions(force = false) {
+    const grid = $('card-style-grid'); if (!grid) return;
+    const def = currentDeckDef();
+    if (renderedStyleDeck !== currentDeck || force) {
+        renderedStyleDeck = currentDeck;
+        let html = def.styles.map(id => {
+            const st = CARD_STYLE_DEFS[id];
+            return `<button class="deck-opt" type="button" data-style="${id}" onclick="applyCardStyle('${id}')" aria-pressed="false"><span class="deck-swatch"></span><strong>${st.label}</strong><small>${st.hint}</small></button>`;
+        }).join('');
+        if (currentDeck === 'marseille') html += '<div class="deck-note"><b>历史原迹，不套滤镜。</b> 马赛牌组只提供「原版木刻」：保留 1700 年代旧纸原色、粗粝木刻黑线与套印色，只做等比缩放、圆角与深色皮革镶边。完整 78 张已内嵌，断网也能直接抽牌。</div>';
+        grid.innerHTML = html;
+    }
+    grid.querySelectorAll('.deck-opt').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.style === currentCardStyle)));
+    const hint = $('card-style-hint');
+    if (hint) hint.innerText = currentDeck === 'marseille'
+        ? 'STYLE · 原版木刻（公有领域真迹，不叠加染色）'
+        : 'STYLE · 韦特专属四款装帧：星夜鎏金 / 羊皮古籍 / 月银水晶 / 绯红秘仪';
+}
+
 function updateAppearanceUI() {
     document.querySelectorAll('.scene-opt').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.scene === currentScene)));
-    document.querySelectorAll('.deck-opt').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.style === currentCardStyle)));
+    renderDeckSelector();
+    renderStyleOptions();
+    updateDeckSurfaceLabels();
     const modal = $('appearance-modal');
-    if (modal) modal.dataset.scene = currentScene, modal.dataset.style = currentCardStyle;
+    if (modal) modal.dataset.scene = currentScene, modal.dataset.style = currentCardStyle, modal.dataset.deck = currentDeck;
     updateComfortUI();
 }
 
@@ -2804,10 +3125,11 @@ function applyScene(id, { persist = true, silent = false, skipBack = false } = {
 }
 
 function applyCardStyle(id, { persist = true, silent = false, skipRender = false } = {}) {
-    if (!CARD_STYLE_DEFS[id]) return;
+    const deck = currentDeckDef();
+    if (!CARD_STYLE_DEFS[id] || !deck.styles.includes(id)) return;
     currentCardStyle = id;
     document.documentElement.dataset.cardStyle = id;
-    if (persist) writeVisualSetting('tarotVision.cardStyle', id);
+    if (persist) writeVisualSetting(styleStorageKey(currentDeck), id);
     if (cardMesh) refreshCardFace(cardMesh);
     if (!skipRender) {
         // 已经落成兜底图的缩略图需要按新装帧重新烘焙；远程原画由 CSS 滤镜/边框即时换装。
@@ -2819,11 +3141,28 @@ function applyCardStyle(id, { persist = true, silent = false, skipRender = false
         if (drawnCards.length) renderSlots();
     }
     updateAppearanceUI();
-    if (!silent) showToast(`牌面已换上 · ${CARD_STYLE_DEFS[id].label}（${CARD_STYLE_DEFS[id].hint}）`, 2500);
+    if (!silent && !$('appearance-modal').classList.contains('active')) showToast(`牌面装帧已换上 · ${CARD_STYLE_DEFS[id].label}（${CARD_STYLE_DEFS[id].hint}）`, 2500);
+}
+
+function applyDeck(id, { persist = true, silent = false } = {}) {
+    if (!TAROT_DECKS[id] || id === currentDeck) return;
+    currentDeck = id;
+    currentCardStyle = readDeckStyle(id);
+    document.documentElement.dataset.deck = id;
+    document.documentElement.dataset.cardStyle = currentCardStyle;
+    if (persist) writeVisualSetting('tarotVision.deck', id);
+    refreshBackTexture(true);
+    updateAppearanceUI();
+    renderSlots();
+    if (galleryGrid.children.length) { populateGallery(); setGalleryFilter(galleryFilter); }
+    reloadCurrentCardArtwork();
+    if (window.OfflinePack) window.OfflinePack.updateUi();
+    if (!silent && !$('appearance-modal').classList.contains('active')) showToast(`牌组已切换 · ${currentDeckDef().name}（${currentDeckDef().tagline}）`, 3200);
 }
 
 window.openAppearance = () => {
     const modal = $('appearance-modal');
+    const toastEl = $('toast'); if (toastEl) toastEl.classList.remove('show'); clearTimeout(toastTimer);
     updateAppearanceUI();
     modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
 };
@@ -2833,6 +3172,7 @@ window.closeAppearance = () => {
 };
 window.applyScene = applyScene;
 window.applyCardStyle = applyCardStyle;
+window.applyDeck = applyDeck;
 
 /* =====================================================================
    八、启动 / 收尾
@@ -2988,6 +3328,129 @@ function animate(now) {
     renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
+
+/* =====================================================================
+   V8 · 可选 RWS 离线牌面包（IndexedDB，只缓存韦特名画）
+   马赛牌组已内嵌在单文件内；此包让韦特在断网时也显示完整 78 张画作。
+   ===================================================================== */
+function base64ToBlob(b64, type = 'image/webp') {
+    const binary = atob(b64); const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type });
+}
+const OfflinePack = {
+    db: null, ready: false, _promise: null, loaded: 0,
+    openDb() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) { reject(new Error('NO_IDB')); return; }
+            const req = indexedDB.open('TarotVisionOfflinePackV8', 1);
+            req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('assets')) req.result.createObjectStore('assets'); };
+            req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error || new Error('IDB_OPEN'));
+        });
+    },
+    async ensureReady() {
+        if (this.ready) return; if (this._promise) return this._promise;
+        this._promise = (async () => {
+            try {
+                this.db = await this.openDb();
+                const record = await new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('assets', 'readonly');
+                    const req = tx.objectStore('assets').get('cards');
+                    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+                });
+                if (record && record.cards) this.installUrls(record.cards);
+            } catch (_) { this.db = null; }
+            this.ready = true; this.updateUi();
+            if (this.loaded) this.refreshRwsArtwork();
+        })();
+        return this._promise;
+    },
+    installUrls(cards) {
+        offlineCardUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} }); offlineCardUrls.clear();
+        Object.entries(cards).forEach(([id, blob]) => { if (blob instanceof Blob) offlineCardUrls.set(id, URL.createObjectURL(blob)); });
+        this.loaded = offlineCardUrls.size;
+    },
+    updateUi() {
+        const status = $('offline-status'), remove = $('offline-remove'); if (!status) return;
+        status.classList.toggle('installed', this.loaded >= 78);
+        if (this.loaded >= 78) status.innerText = `✓ 已安装 RWS 离线牌面包：${this.loaded} / 78 张名画已保存在此浏览器。韦特牌组断网时也会优先读取本地牌面。`;
+        else if (this.loaded > 0) status.innerText = `RWS 离线牌面包不完整：${this.loaded} / 78 张。请重新安装完整资源包。`;
+        else status.innerText = '○ 尚未安装 RWS 离线牌面包：韦特牌组联网时按需读取名画，断网会显示本地星象兜底牌；马赛牌组不受影响，已完整内嵌。';
+        if (remove) remove.disabled = this.loaded === 0;
+        const note = $('offline-current-note');
+        if (note) note.innerText = currentDeck === 'marseille'
+            ? '当前牌组：马赛木刻 — 78 张原迹已内嵌，无需此离线包即可断网使用。'
+            : '当前牌组：灵境韦特 — 安装后可断网显示完整 RWS 名画；不安装也不影响马赛牌组。';
+    },
+    refreshRwsArtwork() {
+        clearDeckArtCache('rws');
+        renderSlots();
+        if (galleryGrid.children.length && currentDeck === 'rws') { populateGallery(); setGalleryFilter(galleryFilter); }
+        if (currentDeck === 'rws') reloadCurrentCardArtwork();
+        renderedDeckSelectorSig = '';
+        updateAppearanceUI();
+    },
+    applyToVisibleArtwork() { this.refreshRwsArtwork(); },
+    async importFile(file) {
+        const status = $('offline-status'); if (status) status.innerText = '正在读取并安装 RWS 离线牌面包…';
+        try {
+            if (!file) throw new Error('未选择文件');
+            if (file.size > 30 * 1024 * 1024) throw new Error('文件过大，不像是本应用的牌面包');
+            const pack = JSON.parse(await file.text());
+            if (!pack || pack.format !== 'tarot-vision-offline-pack' || !pack.cards) throw new Error('格式不正确：请选择从本仓库 Release 下载的 RWS 离线牌面包 JSON');
+            const blobs = {};
+            for (const card of TAROT_DECK) {
+                const item = pack.cards[card.id]; if (!item || !item.data) throw new Error(`资源包缺少牌面 ${card.id}（${card.name}）`);
+                blobs[card.id] = base64ToBlob(item.data, item.type || 'image/webp');
+            }
+            if (Object.keys(blobs).length !== 78) throw new Error('资源包牌面数量不是 78 张');
+            if (!this.db) this.db = await this.openDb();
+            await new Promise((resolve, reject) => {
+                const tx = this.db.transaction('assets', 'readwrite');
+                tx.objectStore('assets').put({ cards: blobs, installedAt: Date.now(), version: pack.version || 1 }, 'cards');
+                tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+            });
+            this.installUrls(blobs); this.updateUi(); this.applyToVisibleArtwork();
+            showToast('RWS 离线牌面包已安装：韦特牌组断网时也会读取本机 78 张名画。', 3800);
+        } catch (err) {
+            this.updateUi();
+            if (status) status.innerText = `安装失败：${err && err.message ? err.message : '无法读取文件'}`;
+            showToast('RWS 离线牌面包安装失败：' + (err && err.message || '文件格式不正确'), 4200);
+        }
+    },
+    async remove() {
+        if (!this.loaded) return;
+        try {
+            if (!this.db) this.db = await this.openDb();
+            await new Promise((resolve, reject) => {
+                const tx = this.db.transaction('assets', 'readwrite');
+                tx.objectStore('assets').delete('cards');
+                tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+            });
+        } catch (_) {}
+        offlineCardUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} }); offlineCardUrls.clear(); this.loaded = 0; this.updateUi();
+        this.refreshRwsArtwork();
+        showToast('已移除本机 RWS 离线牌面包；韦特名画恢复按需联网，马赛牌组不受影响。', 3000);
+    }
+};
+window.OfflinePack = OfflinePack;
+window.openOfflinePack = async () => {
+    const t = $('toast'); if (t) t.classList.remove('show'); clearTimeout(toastTimer);
+    await OfflinePack.ensureReady(); OfflinePack.updateUi();
+    $('offline-modal').classList.add('active'); $('offline-modal').setAttribute('aria-hidden', 'false');
+};
+window.closeOfflinePack = () => {
+    const modal = $('offline-modal'); if (modal) { modal.classList.remove('active'); modal.setAttribute('aria-hidden', 'true'); }
+};
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('offline-modal').classList.contains('active')) { window.closeOfflinePack(); e.stopPropagation(); }
+});
+$('offline-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) await OfflinePack.importFile(file);
+    try { e.target.value = ''; } catch (_) {}
+});
+OfflinePack.ensureReady().catch(() => {});
 
 /* V7.2：自动跟踪所有选项目录/曲库/鉴赏/聚焦的显隐，统一恢复或收起系统指针。 */
 const cursorOverlayObserver = new MutationObserver(() => syncCursorMode());

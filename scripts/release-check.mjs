@@ -3,7 +3,7 @@
  * Release gate. Validates that a release tag matches package metadata and that the
  * committed single-file build, manifest and archived snapshot are byte-identical.
  *
- * Usage: node scripts/release-check.mjs --tag v7.1 [--github-env]
+ * Usage: node scripts/release-check.mjs --tag v8.0 [--github-env]
  */
 import { createHash } from 'node:crypto';
 import { appendFile, readFile } from 'node:fs/promises';
@@ -23,7 +23,7 @@ const sha = (data) => createHash('sha256').update(data).digest('hex');
 const fail = (msg) => { console.error('release-check: ' + msg); process.exit(1); };
 
 if (tag !== pkg.releaseTag) fail(`tag ${JSON.stringify(tag)} != package.releaseTag ${JSON.stringify(pkg.releaseTag)}`);
-if (pkg.channel === 'stable' && !/^v\d+\.\d+$/.test(tag)) fail('stable releases use a minor tag such as v7.1');
+if (pkg.channel === 'stable' && !/^v\d+\.\d+$/.test(tag)) fail('stable release tags use the form vX.Y (e.g. v8.0)');
 if (pkg.channel !== 'stable' && !tag.includes('-')) fail('experimental releases must be marked with a hyphen tag');
 if (Buffer.compare(bytes, rebuilt.bytes) !== 0) fail('index.html is stale; run npm run build');
 if (manifest.sha256 !== sha(bytes)) fail('build-manifest sha256 mismatch');

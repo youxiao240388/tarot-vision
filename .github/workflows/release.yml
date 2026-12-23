@@ -41,7 +41,9 @@ jobs:
           mkdir -p release
           cp "${{ steps.meta.outputs.asset }}" "release/tarot-vision-${{ github.ref_name }}.html"
           cp build-manifest.json "release/build-manifest-${{ github.ref_name }}.json"
+          cp packs/rws-offline-pack-v1.json "release/tarot-vision-rws-offline-pack-v1.json"
           sha256sum "release/tarot-vision-${{ github.ref_name }}.html" | awk '{print $1}' > "release/tarot-vision-${{ github.ref_name }}.html.sha256"
+          sha256sum "release/tarot-vision-rws-offline-pack-v1.json" | awk '{print $1}' > "release/tarot-vision-rws-offline-pack-v1.json.sha256"
           cat "release/tarot-vision-${{ github.ref_name }}.html.sha256"
       - name: Publish GitHub Release
         env:

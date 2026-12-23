@@ -1,14 +1,18 @@
 {
   "name": "tarot-vision",
-  "version": "7.2.0",
-  "codename": "AURELIA",
+  "version": "8.0.0",
+  "codename": "AURELIA DUET",
   "channel": "stable",
   "output": "index.html",
-  "bytes": 894285,
-  "sha256": "543361920cf3900c9b4574c338f06651b8fe5e980abd1f1ccbed586f4dc661c5",
+  "bytes": 9804580,
+  "sha256": "3814c8e9b5592bc77d1cb0257fa7e449c3abb54be3a768855b670f15a6a7e206",
   "inputs": {
-    "template": "178e02b240d8394d61db2391042dbc15a27a70af9696de30eded86c43fe83eaf",
-    "app": "c2ba907c74451aeb0e7cf2ae46c6c9c7270e42f61b59fbd3cf88e83003dae986",
-    "three": "1d5f6beaf6d82d1563957cf3fc0ebe402df7e3445cab7e725c9a46d3e222c176"
+    "template": "f7cd2d547d4ae5c5b17eab5751d2035b29e7dcae52be7d47ec67674b22f85504",
+    "app": "4350eac6cffa5751e98d30ab9dfd6fe9ca162ea7205428c8a79d7e2e268c5261",
+    "three": "1d5f6beaf6d82d1563957cf3fc0ebe402df7e3445cab7e725c9a46d3e222c176",
+    "marseilleArt": "eb173214d661ff42cb73a0ad23d6811bc8818e7eb15eb99521e3c456799097fe"
+  },
+  "assets": {
+    "marseilleCards": 78
   }
 }

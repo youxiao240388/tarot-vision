@@ -1,15 +1,15 @@
 {
   "name": "tarot-vision",
-  "version": "7.2.0",
-  "displayVersion": "7.2",
+  "version": "8.0.0",
+  "displayVersion": "8.0",
   "private": true,
   "type": "module",
-  "description": "塔罗·灵境 — 单文件离线优先塔罗应用（V7.2 AURELIA）",
-  "codename": "AURELIA",
+  "description": "塔罗·灵境 — 单文件双牌库塔罗应用（V8.0 AURELIA DUET · 韦特 × 马赛木刻）",
+  "codename": "AURELIA DUET",
   "channel": "stable",
-  "releaseTag": "v7.2",
-  "releaseAsset": "versions/v7.2-aurelia.html",
-  "releaseTitle": "V7.2 AURELIA · 选项界面鼠标指针可见性修复",
+  "releaseTag": "v8.0",
+  "releaseAsset": "versions/v8.0-aurelia-duet.html",
+  "releaseTitle": "V8.0 AURELIA DUET · 真实双牌库：韦特 × 马赛木刻 + 离线牌面包",
   "license": "MIT",
   "engines": {
     "node": ">=20"
@@ -18,7 +18,7 @@
     "build": "node scripts/build.mjs",
     "build:check": "node scripts/build.mjs --check",
     "test": "node --test tests/static.test.mjs",
-    "test:e2e": "node tests/e2e.mjs",
+    "test:e2e": "node tests/e2e.mjs && node tests/e2e-decks.mjs",
     "verify": "npm run build:check && npm test",
     "release:check": "node scripts/release-check.mjs"
   }

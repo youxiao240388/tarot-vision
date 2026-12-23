@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-scene="temple" data-card-style="aurum">
+<html lang="zh-CN" data-scene="temple" data-card-style="aurum" data-deck="rws">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>塔罗·灵境 | Tarot Vision V7.2 (Aurelia)</title>
+    <title>塔罗·灵境 | Tarot Vision V8.0 (Aurelia Duet)</title>
     
     <style>
         :root { 
@@ -643,14 +643,71 @@
         }
         html.low-power .nebula-clouds, html.low-power .stars-layer, html.low-power .magic-circle, html.low-power .magic-circle::before,
         html.low-power .sacred-geometry .geo-ring, html.low-power .core-light, html.low-power .gallery-card { animation: none !important; }
+
+        /* ===== V8 AURELIA DUET · 牌组选择 / 马赛木刻 / 离线牌面 ===== */
+        html[data-card-style="woodcut"] {
+            --card-filter: none;
+            --frame-color: #b69362; --frame-bright: #f1d9a5; --frame-deep: #2b1c13; --frame-glow: rgba(204, 160, 96, .26);
+        }
+        html[data-deck="marseille"] .gallery-card img, html[data-deck="marseille"] .focus-card-item img, html[data-deck="marseille"] .drawn-card-slot img {
+            border-radius: 6px !important;
+        }
+        html[data-deck="marseille"] .gallery-card img { border-width: 2px !important; box-shadow: 0 0 0 1px var(--frame-deep), 0 0 0 4px var(--frame-color), 0 7px 20px rgba(0,0,0,.55) !important; }
+        html[data-deck="marseille"] .deck-swatch::after { content: "♜"; font-family: Georgia, serif; }
+        .start-deck-pill {
+            margin-top: 15px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; border-radius: 999px;
+            border: 1px solid rgba(var(--accent-rgb), .32); background: rgba(8, 8, 17, .46); color: #c8bca2;
+            font: 11px inherit; letter-spacing: .08em; cursor: pointer; transition: .25s; position: relative; z-index: 2;
+        }
+        .start-deck-pill:hover { border-color: var(--gold); color: #fff2cc; background: rgba(var(--accent-rgb), .08); box-shadow: 0 0 18px rgba(var(--accent-rgb), .12); }
+        .start-deck-pill b { font-weight: normal; color: var(--gold-soft); }
+        .start-deck-pill span { font-size: 9px; color: #9387a4; border-left: 1px solid rgba(var(--accent-rgb), .25); padding-left: 7px; }
+        .tarot-deck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 17px; }
+        .tarot-deck-opt {
+            position: relative; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 9px;
+            border: 1px solid rgba(255,255,255,.09); border-radius: 15px; background: rgba(0,0,0,.2); color: #cdc6d8;
+            font: inherit; text-align: left; cursor: pointer; transition: .25s;
+        }
+        .tarot-deck-opt:hover { border-color: rgba(var(--accent-rgb), .45); transform: translateY(-1px); }
+        .tarot-deck-opt[aria-pressed="true"] { border-color: var(--gold); background: rgba(var(--accent-rgb), .085); box-shadow: 0 0 22px rgba(var(--accent-rgb), .12), inset 0 0 0 1px rgba(var(--accent-rgb), .13); }
+        .tarot-deck-opt[aria-pressed="true"]::after { content: "✦"; position: absolute; right: 11px; top: 8px; color: #fff6d7; font-size: 11px; text-shadow: 0 0 8px rgba(255,220,150,.7); }
+        .tarot-deck-thumb {
+            flex: 0 0 58px; width: 58px; height: 93px; border-radius: 6px; overflow: hidden; background: #0a0712;
+            border: 1px solid rgba(var(--accent-rgb), .35); box-shadow: 0 5px 14px rgba(0,0,0,.5), inset 0 0 18px rgba(0,0,0,.3);
+            display: flex; align-items: center; justify-content: center; color: #cdb57d; font-size: 22px;
+        }
+        .tarot-deck-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .tarot-deck-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; padding-right: 10px; }
+        .tarot-deck-copy small { color: #b1935d; font: 9px/1.4 Consolas, monospace; letter-spacing: .1em; }
+        .tarot-deck-copy strong { color: var(--gold-soft); font-weight: normal; font-size: 15px; letter-spacing: .06em; }
+        .tarot-deck-copy em { color: #9d94ab; font-style: normal; font-size: 9.5px; line-height: 1.55; letter-spacing: .02em; }
+        .deck-note { grid-column: span 3; align-self: stretch; padding: 11px 13px; border-radius: 12px; border: 1px dashed rgba(var(--accent-rgb), .22); background: rgba(0,0,0,.14); color: #968da5; font-size: 10px; line-height: 1.75; letter-spacing: .02em; }
+        .deck-note b { color: #d9c69f; font-weight: normal; }
+        .deck-opt[data-style="woodcut"] .deck-swatch { --sw-bg: radial-gradient(circle at 50% 36%, #e6d3a7, #c6a571 74%); --sw-frame: #6a4929; --sw-ink: #7c3029; }
+        .offline-dialog { width: min(760px, calc(100vw - 36px)); }
+        .offline-status { padding: 12px 15px; border-radius: 13px; border: 1px solid rgba(var(--accent-rgb), .23); background: rgba(var(--accent-rgb), .06); color: var(--gold-soft); font-size: 12px; line-height: 1.7; }
+        .offline-status.installed { border-color: rgba(137, 230, 180, .4); color: #b8f1cf; background: rgba(60, 140, 95, .1); }
+        .offline-steps { margin: 15px 0; padding-left: 21px; color: #c9c1d5; font-size: 11px; line-height: 1.85; }
+        .offline-steps li { margin-bottom: 7px; }
+        .offline-steps b { color: var(--title-a); font-weight: normal; }
+        .offline-steps code { color: var(--gold-soft); font: 10px Consolas, monospace; }
+        .offline-download { display: inline-block; margin-left: 4px; padding: 3px 10px; border: 1px solid rgba(var(--accent-rgb), .38); border-radius: 999px; color: var(--title-a); text-decoration: none; transition: .22s; }
+        .offline-download:hover { color: #171020; background: var(--title-a); }
+        .offline-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .offline-actions .lib-add input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+        .offline-foot { margin-top: 13px; color: #898197; font-size: 10px; line-height: 1.7; }
+        #offline-current-note { color: #d7bb8b; }
         @media (max-height: 720px) {
             .v7-dialog-head { padding-top: 17px; padding-bottom: 9px; }
             .v7-dialog-body { padding-bottom: 17px; }
-            .scene-swatch { height: 53px; } .deck-swatch { height: 89px; }
+            .scene-swatch { height: 53px; } .deck-swatch { height: 82px; }
+            .tarot-deck-thumb { height: 77px; width: 48px; flex-basis: 48px; }
             .lib-controls { margin: 8px 0 7px; }
         }
         @media (max-width: 620px) {
             .scene-grid, .deck-grid { grid-template-columns: repeat(2, 1fr); }
+            .tarot-deck-grid { grid-template-columns: 1fr; }
+            .deck-note { grid-column: span 2; }
             .v7-dialog-head, .v7-dialog-body { padding-left: 18px; padding-right: 18px; }
         }
 
@@ -698,7 +755,8 @@
                 <option value="silence">○ 静夜 · 仅保留音效</option>
             </select>
             <button class="panel-link-btn" onclick="openAudioLibrary()">♫ 我的曲库 · 添加本地音乐</button>
-            <button class="panel-link-btn" onclick="openAppearance()">✦ 灵境外观 · 场景与牌面</button>
+            <button class="panel-link-btn" onclick="openAppearance()">✦ 灵境外观 · 牌组/场景/牌面</button>
+            <button class="panel-link-btn" onclick="openOfflinePack()">⤓ 韦特牌面离线包 · 可选</button>
             <div id="music-status">点击「开启灵视」后奏响…</div>
             <!-- 频谱可视化 -->
             <div id="spectrum-viz">
@@ -714,7 +772,8 @@
     </div>
     <div class="title-group">
         <h1 class="main-title">塔罗 · 灵境</h1>
-        <p class="sub-title">TAROT VISION V7.2 · AURELIA</p>
+        <p class="sub-title">TAROT VISION V8.0 · AURELIA DUET</p>
+        <button type="button" id="start-deck-pill" class="start-deck-pill" onclick="openAppearance()" title="切换塔罗牌组与外观">⚜ 当前牌组 · <b>灵境韦特</b><span>切换</span></button>
     </div>
     
     <button class="start-btn" id="start-btn" onclick="enterVision()">开启灵视</button>
@@ -726,7 +785,7 @@
 <!-- 2. 全牌画廊 -->
 <div id="deck-gallery">
     <div class="gallery-header">
-        <div class="gallery-title">全牌鉴赏 / THE 78 ARCANA</div>
+        <div class="gallery-title" id="gallery-title">全牌鉴赏 · 灵境韦特 / THE 78 ARCANA</div>
         <div class="gallery-filters" id="gallery-filters" role="group" aria-label="按牌组筛选">
             <button type="button" class="gallery-filter active" data-filter="all" onclick="setGalleryFilter('all')">全部 78</button>
             <button type="button" class="gallery-filter" data-filter="major" onclick="setGalleryFilter('major')">大阿卡纳 22</button>
@@ -870,11 +929,13 @@
             <div>
                 <div class="v7-eyebrow">TEMPLE &amp; DECK ATELIER</div>
                 <h2 id="appearance-modal-title">灵境外观</h2>
-                <p class="sub">抽取场景与牌面风格可以独立混搭。场景会联动星空、星盘、界面点缀与牌背；牌面只用本地 3D 合成重绘，不改动牌义。</p>
+                <p class="sub">先选一整副塔罗牌组，再挑场景与装帧。牌组决定 78 张画风与牌背；场景联动星空、星盘与界面；装帧只改变呈现材质，不改牌义。</p>
             </div>
             <button class="v7-close" type="button" onclick="closeAppearance()" aria-label="关闭外观设置">×</button>
         </div>
         <div class="v7-dialog-body">
+            <h3 class="appearance-section-title">塔罗牌组 <span>DECK · 整副画风 / 牌序 / 牌背</span></h3>
+            <div id="tarot-deck-grid" class="tarot-deck-grid" role="radiogroup" aria-label="选择塔罗牌组"></div>
             <h3 class="appearance-section-title">抽取场景 <span>SCENE · 四境联动</span></h3>
             <div class="scene-grid">
                 <button class="scene-opt" type="button" data-scene="temple" onclick="applyScene('temple')" aria-pressed="true"><span class="scene-swatch sw-temple"></span><strong>星夜神殿</strong><small>紫夜 · 鎏金</small></button>
@@ -882,20 +943,44 @@
                 <button class="scene-opt" type="button" data-scene="amber" onclick="applyScene('amber')" aria-pressed="false"><span class="scene-swatch sw-amber"></span><strong>琥珀黄昏</strong><small>暖橙 · 玫瑰金</small></button>
                 <button class="scene-opt" type="button" data-scene="abyss" onclick="applyScene('abyss')" aria-pressed="false"><span class="scene-swatch sw-abyss"></span><strong>深海圣所</strong><small>靛蓝 · 珠光</small></button>
             </div>
-            <h3 class="appearance-section-title">牌面风格 <span>DECK · 同一套 78 张名画，四种装帧</span></h3>
-            <div class="deck-grid">
-                <button class="deck-opt" type="button" data-style="aurum" onclick="applyCardStyle('aurum')" aria-pressed="true"><span class="deck-swatch"></span><strong>星夜鎏金</strong><small>午夜蓝丝绒 · 暖金描边</small></button>
-                <button class="deck-opt" type="button" data-style="vellum" onclick="applyCardStyle('vellum')" aria-pressed="false"><span class="deck-swatch"></span><strong>羊皮古籍</strong><small>暖褐羊皮纸 · 古铜墨线</small></button>
-                <button class="deck-opt" type="button" data-style="lunar" onclick="applyCardStyle('lunar')" aria-pressed="false"><span class="deck-swatch"></span><strong>月银水晶</strong><small>冷蓝月辉 · 珠光银边</small></button>
-                <button class="deck-opt" type="button" data-style="crimson" onclick="applyCardStyle('crimson')" aria-pressed="false"><span class="deck-swatch"></span><strong>绯红秘仪</strong><small>酒红丝绒 · 玫瑰金边</small></button>
-            </div>
+            <h3 class="appearance-section-title">牌面装帧 <span id="card-style-hint">STYLE · 随牌组切换可用装帧</span></h3>
+            <div class="deck-grid" id="card-style-grid"></div>
             <h3 class="appearance-section-title" style="margin-top:17px">体验偏好 <span>COMFORT · 低配设备 / 减少动态效果</span></h3>
             <div class="comfort-row">
                 <button id="pref-lowpower" class="lib-btn" type="button" onclick="togglePerformanceMode()" aria-pressed="false">◐ 省电性能模式：关</button>
                 <button id="pref-motion" class="lib-btn" type="button" onclick="toggleReducedMotion()" aria-pressed="false">◌ 减少动态效果：关</button>
                 <span class="comfort-note">选择会立即生效并保存在此浏览器</span>
             </div>
-            <div class="appearance-foot">✦ 选择会立即应用并在此浏览器记住。牌面装帧由运行时 Canvas 逐张合成，不增加图片素材；断网时的星象兜底牌也会跟随当前风格。</div>
+            <div class="appearance-foot">✦ 选择会立即应用并在此浏览器记住。韦特牌组有四款运行时合成装帧（原画按需加载，可安装离线包）；马赛牌组内嵌完整 78 张公有领域木刻真迹，保留旧纸原色，不叠加染色滤镜。</div>
+        </div>
+    </div>
+</div>
+
+<!-- V8 · 可选离线资源包（仅韦特 RWS 牌面；马赛牌组已内嵌，无需安装） -->
+<div id="offline-modal" class="v7-modal" role="dialog" aria-modal="true" aria-labelledby="offline-modal-title" aria-hidden="true">
+    <div class="v7-modal-backdrop" onclick="closeOfflinePack()"></div>
+    <div class="v7-dialog offline-dialog">
+        <div class="v7-dialog-head">
+            <div>
+                <div class="v7-eyebrow">OPTIONAL OFFLINE ART PACK · 只在你本机</div>
+                <h2 id="offline-modal-title">韦特牌面离线包</h2>
+                <p class="sub">主程序、牌义、鼠标玩法与合成声景本来就能离线；马赛牌组也已内嵌完整 78 张。这个可选包只把韦特 RWS 的 78 张名画装进本机浏览器，断网时不再退回星象牌面。</p>
+            </div>
+            <button class="v7-close" type="button" onclick="closeOfflinePack()" aria-label="关闭离线资源包">×</button>
+        </div>
+        <div class="v7-dialog-body">
+            <div id="offline-status" class="offline-status">正在检查本机离线牌面…</div>
+            <ol class="offline-steps">
+                <li><b>下载资源包</b>：一个 JSON 文件，内含 78 张韦特 RWS 牌面（约 4.9 MB；公有领域 1909 画作，压缩为 WebP）。<a class="offline-download" href="https://github.com/youxiao240388/tarot-vision/releases/download/v8.0/tarot-vision-rws-offline-pack-v1.json" target="_blank" rel="noopener">⤓ 从 GitHub Release 下载</a></li>
+                <li><b>选择并安装</b>：在本页选中刚下载的 <code>tarot-vision-rws-offline-pack-v1.json</code>。牌面会保存到浏览器 IndexedDB，不上传、不写回仓库。</li>
+                <li><b>断网验证</b>：安装成功后刷新并断网，韦特牌组的抽牌与鉴赏仍显示完整名画；移除后恢复按需联网＋星象兜底。马赛牌组不依赖此包。</li>
+            </ol>
+            <div class="offline-actions">
+                <label class="lib-add" for="offline-file">⤓ 选择 RWS 离线包安装<input id="offline-file" type="file" accept=".json,application/json"></label>
+                <button id="offline-remove" class="lib-btn" type="button" onclick="OfflinePack.remove()">移除本机离线包</button>
+            </div>
+            <div id="offline-current-note" class="offline-foot"></div>
+            <div class="offline-foot">边界：此包只覆盖韦特牌组 78 张牌面（不含马赛牌组，马赛已内嵌）；MediaPipe 手势模型与运行时脚本仍需联网按需加载，核心鼠标玩法离线可用。图像来源 sacred-texts.com，经 weserv 缩放；RWS 1909 artwork by Pamela Colman Smith, public domain。</div>
         </div>
     </div>
 </div>
